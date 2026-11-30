@@ -14,6 +14,7 @@
 
 #include "Common/StackType.h"
 #include "Common/TypeDef.h"
+#include "Heap/HeapVerifier.h"
 #include "StackMap/StackMap.h"
 #include "UnwindStack/StackInfo.h"
 
@@ -73,6 +74,8 @@ public:
 
     // visit GC roots of current managed thread for tracing GC.
     static void VisitStackRoots(const UnwindContext& topFrame, const RootVisitor& func, Mutator& mutator);
+    static bool VisitStackRootsForVerify(
+        const UnwindContext& topFrame, const RootVisitor& func, Mutator& mutator, VerifyStackRootContext& context);
     static void VisitHeapReferencesOnStack(const UnwindContext& topFrame, const RootVisitor& rootVisitor,
                                            const DerivedPtrVisitor& derivedPtrVisitor, Mutator& mutator);
 

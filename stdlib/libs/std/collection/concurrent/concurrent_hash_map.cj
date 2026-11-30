@@ -54,6 +54,12 @@ class KVList<K, V> where K <: Equatable<K> {
         mySize = blist.mySize
     }
 
+    /* Private constructor with pre-built storage, to avoid double allocation on copy-on-write. */
+    init(data: Array<KeyValue<K, V>>, size: Int64) {
+        myData = data
+        mySize = size
+    }
+
     @Frozen
     @OverflowWrapping
     func contains(hash: Int64, key: K): Int64 {
@@ -82,13 +88,21 @@ class KVList<K, V> where K <: Equatable<K> {
 
     @OverflowWrapping
     func copyInsert(hash: Int64, key: K, value: V): KVList<K, V> {
-        let copyList = KVList<K, V>(this)
-        if (mySize == myData.size) {
-            copyList.grow()
+        let newSize = mySize + 1
+        let oldCap = myData.size
+        var newCap = oldCap
+        if (newSize > oldCap) {
+            // same growth policy as grow(): old + old>>1, at least newSize
+            newCap = oldCap + (oldCap >> 1)
+            if (newCap < newSize) {
+                newCap = newSize
+            }
         }
-        copyList.myData[mySize] = (hash, key, value)
-        copyList.mySize++
-        return copyList
+        let zero: KeyValue<K, V> = unsafe { zeroValue<KeyValue<K, V>>() }
+        let newArr = Array<KeyValue<K, V>>(newCap, repeat: zero)
+        myData.copyTo(newArr, 0, 0, mySize)
+        newArr[mySize] = (hash, key, value)
+        return KVList<K, V>(newArr, newSize)
     }
 
     func copyPut(hash: Int64, key: K, value: V): (KVList<K, V>, ?V) {
@@ -103,8 +117,13 @@ class KVList<K, V> where K <: Equatable<K> {
     }
 
     func copyRemove(hash: Int64, key: K, predicate: (V) -> Bool): (KVList<K, V>, ?V) {
-        let i = contains(hash, key, predicate)
+        // scan for the key without invoking the predicate per element,
+        // then apply the predicate once on the found element (keys are unique)
+        let i = contains(hash, key)
         if (i == -1) {
+            return (this, None)
+        }
+        if (!predicate(myData[i][2])) {
             return (this, None)
         }
 
@@ -113,25 +132,32 @@ class KVList<K, V> where K <: Equatable<K> {
     }
 
     func copyRemoveUnChecked(idx: Int64): KVList<K, V> {
-        let copyList = KVList<K, V>(this)
-        var i = idx
-        while (i + 1 < copyList.mySize) {
-            copyList.myData[i] = copyList.myData[i + 1]
-            i++
-        }
-        copyList.mySize--
-        return copyList
+        let newSize = mySize - 1
+        let zero: KeyValue<K, V> = unsafe { zeroValue<KeyValue<K, V>>() }
+        let newArr = Array<KeyValue<K, V>>(myData.size, repeat: zero)
+        // batch copy the two segments around the removed element instead of shifting one by one
+        myData.copyTo(newArr, 0, 0, idx)
+        myData.copyTo(newArr, idx + 1, idx, mySize - idx - 1)
+        return KVList<K, V>(newArr, newSize)
     }
 
     func copyReplace(hash: Int64, key: K, predicate: (V) -> Bool, eval: (V) -> V): (KVList<K, V>, ?V) {
-        let i = contains(hash, key, predicate)
+        // scan for the key without invoking the predicate per element,
+        // then apply the predicate once on the found element (keys are unique)
+        let i = contains(hash, key)
         if (i == -1) {
             return (this, None)
         }
+        if (!predicate(myData[i][2])) {
+            return (this, None)
+        }
 
-        let copyList = KVList<K, V>(this)
-        copyList.myData[i] = (hash, key, eval(copyList.myData[i][2]))
-        return (copyList, myData[i][2])
+        // single-allocation copy instead of clone-then-write
+        let zero: KeyValue<K, V> = unsafe { zeroValue<KeyValue<K, V>>() }
+        let newArr = Array<KeyValue<K, V>>(myData.size, repeat: zero)
+        myData.copyTo(newArr, 0, 0, mySize)
+        newArr[i] = (hash, key, eval(myData[i][2]))
+        return (KVList<K, V>(newArr, mySize), myData[i][2])
     }
 
     func copyEntryView(hash: Int64, key: K, fn: (entryView: MapEntryView<K, V>) -> Unit): (KVList<K, V>, ?V, ?Int64) {
@@ -288,10 +314,56 @@ struct Bucket<K, V> where K <: Equatable<K> {
         return ret
     }
 
+    /**
+     * Like copyPut, but takes the bucket list loaded by tryGetBucket,
+     * avoiding a second atomic read of the bucket reference.
+     */
+    func copyPutWith(hash: Int64, key: K, value: V, entries: ?KVList<K, V>): ?V {
+        if (let Some(es) <- entries) {
+            let (copyEntries, ret) = es.copyPut(hash, key, value)
+            atomic_ref_entries.store(copyEntries)
+            return ret
+        }
+        let copyEntries = KVList<K, V>()
+        copyEntries.appendUncheck((hash, key, value))
+        atomic_ref_entries.store(copyEntries)
+        return None
+    }
+
     func copyRemove(hash: Int64, key: K, predicate: (V) -> Bool): ?V {
         if (let Some(entries) <- refList()) {
             let (copyEntries, ret) = entries.copyRemove(hash, key, predicate)
             atomic_ref_entries.store(copyEntries)
+            return ret
+        }
+        return None
+    }
+
+    /**
+     * Like copyRemove, but takes the bucket list loaded by tryGetBucket,
+     * avoiding a second atomic read of the bucket reference.
+     *
+     * @p allowDrop: when true and the bucket becomes empty, the list is dropped
+     * (stored as None) to avoid an allocation. This is only safe when the table
+     * has no previous table to fall back to; otherwise a None bucket would make
+     * readers look up the stale previous table.
+     */
+    func copyRemoveWith(hash: Int64, key: K, predicate: (V) -> Bool, entries: ?KVList<K, V>, allowDrop: Bool): ?V {
+        if (let Some(es) <- entries) {
+            if (allowDrop && es.size == 1) {
+                let i = es.contains(hash, key)
+                if (i == 0 && predicate(es[i][2])) {
+                    atomic_ref_entries.store(None)
+                    return es[i][2]
+                }
+                return None
+            }
+            let (copyEntries, ret) = es.copyRemove(hash, key, predicate)
+            if (allowDrop && copyEntries.size == 0) {
+                atomic_ref_entries.store(None)
+            } else {
+                atomic_ref_entries.store(copyEntries)
+            }
             return ret
         }
         return None
@@ -369,6 +441,17 @@ class HNode<K, V> where K <: Hashable & Equatable<K> {
     let version: Int64
     let migratingIndex = AtomicInt64(0)
     let migratedIndex = AtomicInt64(0)
+    /* Abort marker: NOT a dedicated field. When a stripe migration of this
+     * table fails with an exception, 'migratedIndex' is set to a negative
+     * sentinel (Int64.Min). A negative value is impossible on the success
+     * path (only non-negative fetchAdd sums occur), so "migratedIndex < 0"
+     * means "this table version's resize round is dead". Reusing the
+     * existing counter (instead of adding a member) keeps the class layout
+     * and type metadata byte-identical: the compatibility analysis of the
+     * previous fix attempt (PR !1820) proved that adding even ONE internal
+     * field to HNode breaks forward dynamic compatibility (new-compiled
+     * binary + old std .so segfaults), and that the full fix minus the
+     * field is green in all four dynamic/static scenarios. */
     /**
      * The reference of the previous hash table,
      * which is the current hash table before the latest size extension.
@@ -402,25 +485,20 @@ class HNode<K, V> where K <: Hashable & Equatable<K> {
         let index = hash & (buckets.size - 1)
 
         /*
-         * Finds the key-value, where key = @p key, from the current hash table firstly, where
-         * - FIND(v): the value associated with @p key is r'v'
-         * - NotFind: @p key does not exist in the current hash table
-         * - NotMigrate: the elements of the bucket have not been migrated from the previous hash table.
-         *
-         * For NotMigrate condition, we search @p key from the previous hash table, if it exists.
+         * Looks up the bucket of the current hash table firstly; when the bucket is
+         * None it means its elements have not been migrated from the previous table,
+         * so fall back to the previous table.
          */
-        match (buckets[index].find(hash, key)) {
-            case FIND(v) => return Some(v)
-            case NotFind => return None<V>
-            case NotMigrate =>
-                if (let Some(preHT) <- pre.load()) {
-                    return match (preHT.buckets[hash & (preHT.buckets.size - 1)].find(hash, key)) {
-                        case FIND(v) => Some(v)
-                        case _ => None<V>
-                    }
-                }
-                return None<V>
+        if (let Some(entries) <- buckets[index].refList()) {
+            return entries.find(hash, key)
         }
+        if (let Some(preHT) <- pre.load()) {
+            return match (preHT.buckets[hash & (preHT.buckets.size - 1)].find(hash, key)) {
+                case FIND(v) => Some(v)
+                case _ => None<V>
+            }
+        }
+        return None<V>
     }
 
     /**
@@ -430,36 +508,102 @@ class HNode<K, V> where K <: Hashable & Equatable<K> {
     func migrate(start: Int64, end: Int64, step: Int64): Unit {
         if (let Some(preHT) <- pre.load()) {
             lockG.lock(start)
-            for (index in start..end : step) {
-                if (buckets[index].refList().isSome()) {
-                    continue
+            try {
+                for (index in start..end : step) {
+                    if (buckets[index].refList().isSome()) {
+                        continue
+                    }
+                    let preIndex = index & (preHT.buckets.size - 1) // Index of bucket remains to be migrated
+                    preHT.freeze(preIndex)
+                    buckets[index].migrate(preHT.buckets[preIndex].refList(), buckets.size - 1, index)
                 }
-                let preIndex = index & (preHT.buckets.size - 1) // Index of bucket remains to be migrated
-                preHT.freeze(preIndex)
-                buckets[index].migrate(preHT.buckets[preIndex].refList(), buckets.size - 1, index)
+            } finally {
+                /* A mid-migration throw (e.g. OutOfMemoryError from the
+                 * bucket-transfer allocation) must not leak this stripe
+                 * mutex: later writers hashing to the stripe would block
+                 * on it forever. */
+                lockG.unlock(start)
             }
-            lockG.unlock(start)
         }
     }
 
     func tryGetBucket(index: Int64): Bool {
         lockG.lock(index)
-        if (freezeFlags[index]) {
-            lockG.unlock(index)
-            return false
-        }
+        /* Tracks whether THIS function still owns the stripe mutex. On a
+         * 'true' return the lock is handed over to the caller (whose
+         * try/finally releases it), so it is released here only on the
+         * 'false' return or when a throw propagates. */
+        var owned = true
+        try {
+            if (freezeFlags[index]) {
+                return false
+            }
 
-        if (buckets[index].refList().isSome()) {
+            if (buckets[index].refList().isSome()) {
+                owned = false // hand the lock over to the caller
+                return true
+            }
+
+            if (let Some(preHT) <- pre.load()) {
+                let preIndex = index & (preHT.buckets.size - 1) // Index of bucket remains to be migrated
+                preHT.freeze(preIndex)
+                buckets[index].migrate(preHT.buckets[preIndex].refList(), buckets.size - 1, index)
+            }
+
+            owned = false // hand the lock over to the caller
             return true
+        } finally {
+            /* Releases exactly when this function still owns the lock: the
+             * 'false' return and any throw (e.g. an OutOfMemoryError from
+             * the migration transfer). */
+            if (owned) {
+                lockG.unlock(index)
+            }
         }
+    }
 
-        if (let Some(preHT) <- pre.load()) {
-            let preIndex = index & (preHT.buckets.size - 1) // Index of bucket remains to be migrated
-            preHT.freeze(preIndex)
-            buckets[index].migrate(preHT.buckets[preIndex].refList(), buckets.size - 1, index)
+    /**
+     * Prepares the bucket for updating and returns the loaded bucket list.
+     * Returns (entries, ready):
+     * - ready == false: the bucket is frozen, caller should reload head and retry;
+     * - ready == true: the bucket is ready; entries are the bucket list
+     *   (None means the bucket is currently empty). The bucket lock is held
+     *   until the caller calls unlock.
+     */
+    @OverflowWrapping
+    func tryGetBucketWithEntries(index: Int64): (?KVList<K, V>, Bool) {
+        lockG.lock(index)
+        /* Tracks whether THIS function still owns the stripe mutex. On a
+         * 'true' return the lock is handed over to the caller (whose
+         * try/finally releases it), so it is released here only on the
+         * 'false' return or when a throw propagates. */
+        var owned = true
+        try {
+            if (freezeFlags[index]) {
+                return (None, false)
+            }
+
+            if (let Some(entries) <- buckets[index].refList()) {
+                owned = false // hand the lock over to the caller
+                return (Some(entries), true)
+            }
+
+            if (let Some(preHT) <- pre.load()) {
+                let preIndex = index & (preHT.buckets.size - 1) // Index of bucket remains to be migrated
+                preHT.freeze(preIndex)
+                buckets[index].migrate(preHT.buckets[preIndex].refList(), buckets.size - 1, index)
+            }
+
+            owned = false // hand the lock over to the caller
+            return (buckets[index].refList(), true)
+        } finally {
+            /* Releases exactly when this function still owns the lock: the
+             * 'false' return and any throw (e.g. an OutOfMemoryError from
+             * the migration transfer). */
+            if (owned) {
+                lockG.unlock(index)
+            }
         }
-
-        return true
     }
 }
 
@@ -486,6 +630,24 @@ class ConcurrentHashMapEntryView<K, V> <: MapEntryView<K, V> {
         set(val) {
             this.update = true
             this._value = val
+        }
+    }
+
+    // ConcurrentHashMap is not adapted to local mode (it has no local members at all); no valid
+    // instance exists in a local context, so the local form of MapEntryView is explicitly rejected.
+    @When[local_mode_api == "on"]
+    public prop key: K @local? {
+        get() {
+            throw UnimplementedException("ConcurrentHashMapEntryView does not support local mode")
+        }
+    }
+    @When[local_mode_api == "on"]
+    public mut prop value: ?V @local! {
+        get() {
+            throw UnimplementedException("ConcurrentHashMapEntryView does not support local mode")
+        }
+        set(val) {
+            throw UnimplementedException("ConcurrentHashMapEntryView does not support local mode")
         }
     }
 }
@@ -691,8 +853,15 @@ public class ConcurrentHashMap<K, V> <: ConcurrentMap<K, V> & Collection<(K, V)>
 
         while (true) {
             if (curHT.tryGetBucket(index)) {
-                ret = curHT.buckets[index].copyAddIfAbsent(hash, key, value)
-                curHT.lockG.unlock(index)
+                try {
+                    ret = curHT.buckets[index].copyAddIfAbsent(hash, key, value)
+                } finally {
+                    // copyAddIfAbsent invokes the user-overridden == (entries.find)
+                    // and performs bucket allocations, either of which may throw:
+                    // the stripe mutex must be released on every path, otherwise
+                    // later writers to this stripe block forever.
+                    curHT.lockG.unlock(index)
+                }
                 break
             }
             curHT = head.load()
@@ -856,14 +1025,21 @@ public class ConcurrentHashMap<K, V> <: ConcurrentMap<K, V> & Collection<(K, V)>
     @OverflowWrapping
     private func addInternal(key: K, value: V): ?V {
         let hash = key.hashCode()
-        tryResize(hash)
-        var ret = None<V>
         var curHT = head.load()
+        tryResizeWithTable(hash, curHT)
+        var ret = None<V>
         var index = hash & (curHT.buckets.size - 1)
         while (true) {
-            if (curHT.tryGetBucket(index)) {
-                ret = curHT.buckets[index].copyPut(hash, key, value)
-                curHT.lockG.unlock(index)
+            let (entries, ready) = curHT.tryGetBucketWithEntries(index)
+            if (ready) {
+                try {
+                    ret = curHT.buckets[index].copyPutWith(hash, key, value, entries)
+                } finally {
+                    // The stripe mutex must be released even if the operation
+                    // throws, otherwise every later writer to this stripe
+                    // blocks forever in lockG.lock.
+                    curHT.lockG.unlock(index)
+                }
                 break
             }
             curHT = head.load()
@@ -880,9 +1056,15 @@ public class ConcurrentHashMap<K, V> <: ConcurrentMap<K, V> & Collection<(K, V)>
         var curHT = head.load()
         var index = hash & (curHT.buckets.size - 1)
         while (true) {
-            if (curHT.tryGetBucket(index)) {
-                ret = curHT.buckets[index].copyReplace(hash, key, predicate, eval)
-                curHT.lockG.unlock(index)
+            let ready = curHT.tryGetBucket(index)
+            if (ready) {
+                try {
+                    ret = curHT.buckets[index].copyReplace(hash, key, predicate, eval)
+                } finally {
+                    // predicate/eval are user callbacks and may throw: the
+                    // stripe mutex must be released on every path.
+                    curHT.lockG.unlock(index)
+                }
                 break
             }
             curHT = head.load()
@@ -898,9 +1080,18 @@ public class ConcurrentHashMap<K, V> <: ConcurrentMap<K, V> & Collection<(K, V)>
         var curHT = head.load()
         var index = hash & (curHT.buckets.size - 1)
         while (true) {
-            if (curHT.tryGetBucket(index)) {
-                ret = curHT.buckets[index].copyRemove(hash, key, predicate)
-                curHT.lockG.unlock(index)
+            let (entries, ready) = curHT.tryGetBucketWithEntries(index)
+            if (ready) {
+                try {
+                    // dropping an emptied bucket to None is only safe when the table has
+                    // no previous table to fall back to (see copyRemoveWith)
+                    let allowDrop = curHT.pre.load().isNone()
+                    ret = curHT.buckets[index].copyRemoveWith(hash, key, predicate, entries, allowDrop)
+                } finally {
+                    // predicate is a user callback and may throw: the stripe
+                    // mutex must be released on every path.
+                    curHT.lockG.unlock(index)
+                }
                 break
             }
             curHT = head.load()
@@ -914,16 +1105,23 @@ public class ConcurrentHashMap<K, V> <: ConcurrentMap<K, V> & Collection<(K, V)>
 
     func entryViewInternal(key: K, fn: (MapEntryView<K, V>) -> Unit): ?V {
         let hash = key.hashCode()
-        tryResize(hash) // maybe add
+        var curHT = head.load()
+        tryResizeWithTable(hash, curHT) // maybe add
         var ret = None<V>
         var resize = None<Int64>
-        var curHT = head.load()
         var index = hash & (curHT.buckets.size - 1)
 
         while (true) {
-            if (curHT.tryGetBucket(index)) {
-                (ret, resize) = curHT.buckets[index].copyEntryView(hash, key, fn)
-                curHT.lockG.unlock(index)
+            let ready = curHT.tryGetBucket(index)
+            if (ready) {
+                try {
+                    (ret, resize) = curHT.buckets[index].copyEntryView(hash, key, fn)
+                } finally {
+                    // fn is a user callback and may throw: the stripe mutex
+                    // must be released on every path, otherwise every later
+                    // writer to this stripe blocks forever in lockG.lock.
+                    curHT.lockG.unlock(index)
+                }
                 break
             }
             curHT = head.load()
@@ -938,7 +1136,11 @@ public class ConcurrentHashMap<K, V> <: ConcurrentMap<K, V> & Collection<(K, V)>
 
     @OverflowWrapping
     private func tryResize(hash: Int64): Unit {
-        let curHT = head.load()
+        tryResizeWithTable(hash, head.load())
+    }
+
+    @OverflowWrapping
+    private func tryResizeWithTable(hash: Int64, curHT: HNode<K, V>): Unit {
         let sz = curHT.buckets.size
         if ((counts[hash & (counts.size - 1)].load() << COUNT_SIZE) < sz) {
             return
@@ -947,7 +1149,35 @@ public class ConcurrentHashMap<K, V> <: ConcurrentMap<K, V> & Collection<(K, V)>
         var i = curHT.migratingIndex.fetchAdd(1)
         var migrateCnt = 0
         while (i < concurrencyLevel) {
-            curHT.migrate(i, sz, concurrencyLevel)
+            try {
+                curHT.migrate(i, sz, concurrencyLevel)
+            } catch (e: Exception) {
+                /* A stripe migration failed. Mark the round dead with the
+                 * negative sentinel (plain fetchAdd sums can never go
+                 * negative, so "< 0" unambiguously means "failed"), return
+                 * the failed claim (the CLAIM can be re-taken by a later
+                 * resize round and the idempotent re-migration is safe, but
+                 * this table version can never be published again once its
+                 * migratedIndex is negative - see the FAIL-SAFE DEGRADATION
+                 * note in the publish-wait loop below), and stop the thread
+                 * elected to publish the next table from waiting for
+                 * convergence. The new table is NOT published this round, so
+                 * the invariant that the previous table is fully migrated
+                 * before 'head' advances stays intact (one-level read
+                 * fallback remains correct). The exception still propagates
+                 * to the caller. */
+                curHT.migratedIndex.store(Int64.Min)
+                curHT.migratingIndex.compareAndSwap(i + 1, i)
+                throw e
+            } catch (e: Error) {
+                /* Same bookkeeping as the Exception branch above. Errors
+                 * (e.g. OutOfMemoryError from the bucket-transfer
+                 * allocation) are catchable in Cangjie and must not wedge
+                 * the resize protocol either. */
+                curHT.migratedIndex.store(Int64.Min)
+                curHT.migratingIndex.compareAndSwap(i + 1, i)
+                throw e
+            }
             migrateCnt++
             i = curHT.migratingIndex.fetchAdd(1)
         }
@@ -956,10 +1186,55 @@ public class ConcurrentHashMap<K, V> <: ConcurrentMap<K, V> & Collection<(K, V)>
         if (!curHNodeVersion.compareAndSwap(curHT.version, newVersion)) {
             return // There exists a thread allocating new hashtable, returns
         }
-        while (curHT.migratedIndex.load() < concurrencyLevel) {}
-        /* Allocate new hashtable */
+        while (curHT.migratedIndex.load() < concurrencyLevel) {
+            /* A stripe migration failed mid-transfer and its claim was
+             * consumed: migratedIndex can never reach concurrencyLevel.
+             * The negative sentinel marks that round as dead; give up
+             * instead of spinning forever. FAIL-SAFE DEGRADATION (not
+             * recovery): the sentinel is sticky - success paths only
+             * fetchAdd non-negative counts, so from Int64.Min the counter
+             * can never return to a non-negative value, and it is only
+             * zeroed on a NEW HNode whose publication itself depends on
+             * this round succeeding. This table version therefore NEVER
+             * publishes a successor table; the map stays fully usable
+             * (correct reads via the one-level 'pre' fallback, correct
+             * writes via tryGetBucket on-demand migration) but its capacity
+             * is frozen at the current size and later size-eligible writes
+             * repeat a claim-CAS-abort round. Per-round reset would need a
+             * new field, which the !1820 compatibility analysis forbids for
+             * this class layout; recovering the counter is left as future
+             * work. Additionally, the publication path below never runs
+             * after the sentinel, so this table keeps 'pre = Some(P)' for
+             * its whole lifetime: the frozen pre-table P (holding entries
+             * removed from this table after the freeze, potentially
+             * sensitive values) stays strongly referenced and is not GC
+             * reclaimable. Bounded by the table size at freeze time; the
+             * same no-new-field constraint applies to any freeze-time
+             * snapshot cleanup. The version CAS roll-back here only restores the
+             * invariant that a winning publisher either publishes or
+             * visibly gives up - it does NOT make the resize retriable. */
+            if (curHT.migratedIndex.load() < 0) {
+                curHNodeVersion.compareAndSwap(newVersion, curHT.version)
+                return
+            }
+        }
+        /* Publish in the original order (detach the fallback chain first,
+         * then allocate and store the new table): migration is fully
+         * complete here, so every element is already present in this table
+         * and detaching 'pre' first stays safe even if the allocation
+         * below throws. On allocation failure the version CAS is rolled
+         * back, so later resizes retry instead of believing a publisher
+         * is already working on a table that will never be published. */
         curHT.pre.store(None<HNode<K, V>>)
-        head.store(HNode<K, V>(sz << 1, Some(curHT), lockG[newVersion & 1], newVersion))
+        var published = false
+        try {
+            head.store(HNode<K, V>(sz << 1, Some(curHT), lockG[newVersion & 1], newVersion))
+            published = true
+        } finally {
+            if (!published) {
+                curHNodeVersion.compareAndSwap(newVersion, curHT.version)
+            }
+        }
     }
 
     /*
@@ -1007,7 +1282,6 @@ public class ConcurrentHashMapIterator<K, V> <: Iterator<(K, V)> where K <: Hash
     private var curBucketIndex: Int64 = 0
 
     /* The reference of the bucket in the current iteration */
-    // private var curEntries: Option<ArrayList<KeyValue<K, V>>> = None
     private var curEntries: ?KVList<K, V> = None
 
     /* The index of the arraylist in the 'curEntries' in the current iteration */

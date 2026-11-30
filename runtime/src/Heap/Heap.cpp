@@ -7,6 +7,7 @@
 // The Cangjie API is in Beta. For details on its capabilities and limitations, please refer to the README file.
 
 #include "Heap.h"
+#include "HeapVerifier.h"
 
 #include "Collector/CollectorProxy.h"
 #include "Collector/CollectorResources.h"
@@ -202,6 +203,7 @@ bool HeapImpl::ForEachObj(const std::function<void(BaseObject*)>& visitor, bool 
 void HeapImpl::Init(const HeapParam& param)
 {
     theSpace->Init(param);
+    HeapVerifier::Init();
     Heap::GetHeap().EnableGC(InitEnabledGCParam());
     collectorProxy.Init();
     collectorResources.Init();

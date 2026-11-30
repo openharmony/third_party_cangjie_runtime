@@ -62,7 +62,7 @@ const size_t RegionInfo::LARGE_OBJECT_DEFAULT_THRESHOLD = MapleRuntime::MRT_PAGE
 // max size of per region is 128KB.
 const size_t RegionManager::MAX_UNIT_COUNT_PER_REGION = (128 * KB) / MapleRuntime::MRT_PAGE_SIZE;
 // size of huge page is 2048KB.
-const size_t RegionManager::HUGE_PAGE = (2048 * KB) / MapleRuntime::MRT_PAGE_SIZE;;
+const size_t RegionManager::HUGE_PAGE = (2048 * KB) / MapleRuntime::MRT_PAGE_SIZE;
 
 class ForwardTask : public HeapWork {
 public:
@@ -988,7 +988,7 @@ void RegionManager::DumpRegionStats(const char* msg, bool dumpToError) const
     size_t allHeapSize = regionHeapEnd - regionHeapStart;
     size_t allUnits = allHeapSize / RegionInfo::UNIT_SIZE;
     size_t inactiveUnits = (regionHeapEnd - inactiveZone) / RegionInfo::UNIT_SIZE;
-    
+
     size_t usedUnitCount = GetUsedUnitCount();
     size_t usedObjSize = GetAllocatedSize();
     size_t releasedUnits = freeRegionManager.GetReleasedUnitCount();
@@ -1148,7 +1148,12 @@ bool RegionManager::RequestForRegion(size_t size, bool isLoose)
     Heap& heap = Heap::GetHeap();
     GCStats& gcstats = heap.GetCollector().GetGCStats();
     gcstats.RecordAllocation(size);
-    size_t allocatedBytes = GetAllocatedSize() - gcstats.liveBytesAfterGC;
+    size_t currentHeapBytes = GetAllocatedSize();
+    // Compute the tracing-heap allocation delta without unsigned underflow.
+    size_t allocatedBytes = 0;
+    if (currentHeapBytes > gcstats.liveBytesAfterGC) {
+        allocatedBytes = currentHeapBytes - gcstats.liveBytesAfterGC;
+    }
     constexpr double pi = 3.14;
     size_t availableBytesAfterGC = heap.GetMaxCapacity() - gcstats.liveBytesAfterGC;
     double heuAllocRate = std::cos((pi / 2.0) * allocatedBytes / availableBytesAfterGC) * gcstats.collectionRate;
@@ -1346,7 +1351,10 @@ void RegionManager::ForwardRegion(RegionInfo* region)
 {
     CHECK_DETAIL(region->IsFromRegion() || region->IsLoneFromRegion() || ((region->IsThreadLocalRegion() ||
         region->GetRegionType() == RegionInfo::RegionType::RECENT_FULL_REGION) &&
-        (region->IsRoutingState() || region->IsCompacted())), "region type %u", region->GetRegionType());
+        (region->IsRoutingState() || region->IsCompacted())),
+        "invalid region state, region: %p, type: %u, alloc: %#zx, live bytes: %u",
+        region, static_cast<unsigned>(region->GetRegionType()),
+        static_cast<size_t>(region->GetRegionAllocPtr()), region->GetLiveByteCount());
 
     DLOG(FORWARD, "try forward region %p @[0x%zx+%zu, 0x%zx) type %u, live bytes %u",
         region, region->GetRegionStart(), region->GetRegionAllocatedSize(), region->GetRegionEnd(),
@@ -1398,4 +1406,5 @@ uintptr_t RegionManager::AllocPinnedFromFreeList(size_t size)
     (reinterpret_cast<CopyCollector*>(&Heap::GetHeap().GetCollector()))->MarkObject(object);
     return allocPtr;
 }
+
 } // namespace MapleRuntime

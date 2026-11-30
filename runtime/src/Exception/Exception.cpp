@@ -75,6 +75,12 @@ void ExceptionWrapper::RestoreContext(CalleeSavedRegisterContext& context)
             break;
         }
 
+        Mutator* mutator = Mutator::GetMutator();
+        // Skip local cleanup when this mutator has never used local allocation.
+        if (UNLIKELY(mutator != nullptr && mutator->GetLocalObjectAllocatorData() != nullptr)) {
+            mutator->EndLocalObjectRegionsForFrame(framePtr->GetFA());
+        }
+
         if (framePtr->GetIP() == throwingSOFFramePc) {
             framePtr->RestoreToCallerContext(context, adjustedSize);
             adjustedSize = 0;
@@ -162,6 +168,12 @@ bool ExceptionHandling::ProcessEHFrame(const FrameInfo& frame, std::vector<std::
         return false;
     }
 #endif
+    // exclusiveScope catches inside the closure, then returns across the stack
+    // switch. The bridge is reached only when that catch did not run.
+    if (frame.GetFrameType() == FrameType::EXCLUSIVE) {
+        LOG(RTLOG_FATAL, "exception must not cross exclusiveScope");
+        return false;
+    }
     lastRuntimeFrame = frame;
     return false;
 }

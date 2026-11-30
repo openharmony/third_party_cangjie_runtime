@@ -18,6 +18,7 @@
 #include "Common/MarkWorkStack.h"
 #include "Heap/Allocator/RegionSpace.h"
 #include "Heap/Collector/ForwardDataManager.h"
+#include "Heap/HeapVerifier.h"
 #include "Mutator/MutatorManager.h"
 
 // set 1 to enable concurrent mark test.
@@ -178,6 +179,9 @@ public:
     virtual void PreGarbageCollection(bool isConcurrent);
     virtual void PostGarbageCollection(uint64_t gcIndex);
 
+    // False means enumeration stopped; context retains the failing frame.
+    static bool VisitStackRootsForVerify(
+        const RootVisitor& visitor, RegSlotsMap& regSlotsMap, const FrameInfo& frame, VerifyStackRootContext& context);
     static void VisitStackRoots(const RootVisitor& visitor, RegSlotsMap& regSlotsMap, const FrameInfo& frame,
                                 Mutator& mutator);
 
@@ -187,7 +191,6 @@ public:
     static void RecordStubCalleeSaved(RegSlotsMap& regSlotsMap, Uptr fp);
 #ifdef __arm__
     static void RecordC2NStubCalleeSaved(RegSlotsMap& regSlotsMap, Uptr fp);
-    static void RecordExclusiveStubCalleeSaved(RegSlotsMap& regSlotsMap, Uptr fp);
 #endif
     static void RecordStubAllRegister(RegSlotsMap& regSlotsMap, Uptr fp);
     // Types, so that we don't confuse root sets and working stack.

@@ -7,6 +7,7 @@
 // The Cangjie API is in Beta. For details on its capabilities and limitations, please refer to the README file.
 
 #include "TracingCollector.h"
+#include "Heap/HeapVerifier.h"
 
 #include "Common/Runtime.h"
 #include "Concurrency/Concurrency.h"
@@ -218,6 +219,39 @@ void TracingCollector::VisitStackRoots(const RootVisitor& visitor, RegSlotsMap& 
     rootMap.RecordCalleeSaved(regSlotsMap);
 }
 
+bool TracingCollector::VisitStackRootsForVerify(const RootVisitor& visitor, RegSlotsMap& regSlotsMap,
+                                                const FrameInfo& frame, VerifyStackRootContext& context)
+{
+    uintptr_t startIP = reinterpret_cast<uintptr_t>(frame.GetStartProc());
+    context.pc = reinterpret_cast<uintptr_t>(frame.mFrame.GetIP());
+    context.frame = reinterpret_cast<uintptr_t>(frame.mFrame.GetFA());
+    StackMapBuilder builder(startIP, context.pc, context.frame);
+    // HeapReferenceMap uses the same base roots, then adjusts derived pointers.
+    // Verification visits base objects without rewriting roots or interior pointers.
+    RootMap rootMap = builder.Build<RootMap>();
+    SlotDebugVisitor slotContext = [&context](SlotBias offset, const BaseObject*) {
+        context.location = VerifyStackRootContext::Location::STACK_SLOT;
+        context.slotOffset = offset;
+    };
+    RegDebugVisitor regContext = [&context](RegisterNum reg, const BaseObject*) {
+        context.location = VerifyStackRootContext::Location::REGISTER;
+        context.reg = reg;
+    };
+    if (rootMap.IsValid()) {
+        rootMap.VisitSlotRoots(visitor, slotContext);
+        context.location = VerifyStackRootContext::Location::NONE;
+        if (!rootMap.VisitRegRoots(visitor, regContext, regSlotsMap)) {
+            context.location = VerifyStackRootContext::Location::NONE;
+            // Preserve the failing frame for the verifier diagnostic. Do not
+            // continue with an incomplete register map or terminate the process.
+            return false;
+        }
+    }
+    rootMap.RecordCalleeSaved(regSlotsMap);
+    context.ClearFrame();
+    return true;
+}
+
 void TracingCollector::VisitHeapReferencesOnStack(const RootVisitor& rootVisitor,
                                                   const DerivedPtrVisitor& derivedPtrVisitor, RegSlotsMap& regSlotsMap,
                                                   const FrameInfo& frame, Mutator& mutator)
@@ -279,11 +313,6 @@ void TracingCollector::RecordStubCalleeSaved(RegSlotsMap& regSlotsMap, Uptr fp)
 void TracingCollector::RecordC2NStubCalleeSaved(RegSlotsMap& regSlotsMap, Uptr fp)
 {
     RegRoot::RecordC2NStubCalleeSaved(regSlotsMap, fp);
-}
-
-void TracingCollector::RecordExclusiveStubCalleeSaved(RegSlotsMap& regSlotsMap, Uptr fp)
-{
-    RegRoot::RecordExclusiveStubCalleeSaved(regSlotsMap, fp);
 }
 #endif
 
@@ -657,6 +686,14 @@ void TracingCollector::DumpRoots(LogType logType)
 void TracingCollector::PreGarbageCollection(bool isConcurrent)
 {
     Heap& heap = Heap::GetHeap();
+
+    // Capture the input heap before any GC bookkeeping or phase transition.
+    // Comparing checkpoints narrows when corruption becomes detectable; it
+    // does not by itself establish whether the compiler or GC caused it.
+    if (HeapVerifier::IsEnabled()) {
+        (void)HeapVerifier::VerifyAt(HeapVerifier::Checkpoint::PRE_GC, g_gcCount + 1);
+    }
+
     size_t allocatedSize = heap.GetAllocatedSize();
     GetGCStats().liveBytesBeforeGC = allocatedSize;
     VLOG(REPORT, "Begin GC log. GCReason: %s, Current allocated %s, Current threshold %s, current tag %u",
@@ -692,6 +729,9 @@ void TracingCollector::PostGarbageCollection(uint64_t gcIndex)
     TransitionToGCPhase(GetPostGarbageCollectionPhase(), true);
     SatbBuffer::Instance().ReclaimALLPages();
     PagePool::Instance().Trim();
+    if (HeapVerifier::IsEnabled()) {
+        (void)HeapVerifier::VerifyAt(HeapVerifier::Checkpoint::POST_GC, g_gcCount + 1);
+    }
     collectorResources.NotifyGCFinished(gcIndex);
 
 #if defined(MRT_DEBUG) && (MRT_DEBUG == 1)

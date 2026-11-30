@@ -15,6 +15,7 @@ package std.core
  */
 var globalOutOfMemoryError = OutOfMemoryError()
 
+@When[local_mode_api == "on"]
 @C
 func throwImplicitException(id: Int64, args: CPointer<Unit>): Unit {
     match (id) {
@@ -24,6 +25,23 @@ func throwImplicitException(id: Int64, args: CPointer<Unit>): Unit {
         case 3 =>
             var msg = (args as CPointer<UInt8>).getOrThrow()
             throw IncompatiblePackageException(createStrFromCPointer(msg))
+        case 4 => throw LocalRegionOutOfMemoryError()
+        case _ => ()
+    }
+}
+
+@When[local_mode_api != "on"]
+@C
+func throwImplicitException(id: Int64, args: CPointer<Unit>): Unit {
+    match (id) {
+        case 0 => throw OutOfMemoryError()
+        case 1 => throw StackOverflowError()
+        case 2 => throw globalOutOfMemoryError
+        case 3 =>
+            var msg = (args as CPointer<UInt8>).getOrThrow()
+            throw IncompatiblePackageException(createStrFromCPointer(msg))
+        // LocalRegionOutOfMemoryError is only declared when local_mode_api is on.
+        case 4 => throw OutOfMemoryError()
         case _ => ()
     }
 }
