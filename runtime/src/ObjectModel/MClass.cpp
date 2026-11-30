@@ -175,8 +175,8 @@ void TypeInfo::TryInitMTableNoLock()
         auto desc = tim.GetMTableDesc(tiUUID);
         if (desc == nullptr) {
             ArchUInt bitmap = GetResolveBitmapFromMTableDesc();
-            desc = new (std::nothrow) MTableDesc(bitmap);
-            CHECK_DETAIL(desc != nullptr, "fail to allocate MTableDesc");
+            // Built in the TypeInfoManager arena, so the pointer stays untagged (see AllocateMTableDesc).
+            desc = tim.AllocateMTableDesc(bitmap);
             tim.RecordMTableDesc(tiUUID, desc);
         }
         SetMTableDesc(desc);
@@ -992,7 +992,8 @@ bool TypeInfo::IsEnumKind0()
     } else {
         enumInfo = GetEnumInfo();
     }
-    CHECK_DETAIL(enumInfo != nullptr, "EnumInfo is nullptr.");
+    CHECK_DETAIL(enumInfo != nullptr, "EnumInfo is nullptr, typeInfo: %s",
+                 GetName() == nullptr ? "<unknown>" : GetName());
     return enumInfo->IsEnumKind0();
 }
 
@@ -1007,7 +1008,8 @@ bool TypeInfo::IsEnumKind1()
     } else {
         enumInfo = GetEnumInfo();
     }
-    CHECK_DETAIL(enumInfo != nullptr, "EnumInfo is nullptr.");
+    CHECK_DETAIL(enumInfo != nullptr, "EnumInfo is nullptr, typeInfo: %s",
+                 GetName() == nullptr ? "<unknown>" : GetName());
     return enumInfo->IsEnumKind1();
 }
 

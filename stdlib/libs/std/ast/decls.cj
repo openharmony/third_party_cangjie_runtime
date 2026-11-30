@@ -842,6 +842,7 @@ public class FuncDecl <: Decl {
                 this.block_ = v.block_
                 this.overloadedOperators_ = v.overloadedOperators_
                 this.isEnumConstruct = v.isEnumConstruct
+                copyModalFrom(this, v)
             case None => throw ASTException("Cannot construct the 'FuncDecl' node.")
         }
     }
@@ -865,6 +866,27 @@ public class FuncDecl <: Decl {
     private var retTy_: Option<TypeNode> = None<TypeNode>
     private var block_: Block = Block()
     var isEnumConstruct: Bool = false
+    @When[local_mode_api == "on"]
+    private var thisParam_: Option<ThisParam> = None<ThisParam>
+    @When[local_mode_api == "on"]
+    var modal_: ModalInfo = emptyModalInfo
+    @When[local_mode_api == "on"]
+    public mut prop modal: ModalInfo {
+        get() {
+            if (refEq(modal_, emptyModalInfo)) {
+                modal_ = ModalInfo()
+            }
+            return modal_
+        }
+        set(v) {
+            modal_ = v
+        }
+    }
+    @When[local_mode_api == "on"]
+    public mut prop thisParam: Option<ThisParam> {
+        get() { thisParam_ }
+        set(v) { thisParam_ = v }
+    }
     public mut prop overloadOp: Tokens {
         get() {
             overloadedOperators_
@@ -944,6 +966,7 @@ public class FuncDecl <: Decl {
         for (i in 0..modifiers.size) {
             ret.append(modifiers[i].toTokens())
         }
+        appendModalTokens(this, ret)
         if (isValidToken(keyword)) {
             ret.append(keyword)
         }
@@ -964,6 +987,7 @@ public class FuncDecl <: Decl {
             Tokens()
         }
         ret.append(paramTokens).append(lParen_)
+        appendThisParamTokens(this, ret)
         ret.append(funcParams.toTokens())
         ret.append(rParen_)
         match (retTy_) {
@@ -989,6 +1013,7 @@ public class FuncDecl <: Decl {
             return
         }
         this.traverseCommonChild(v)
+        traverseModal(this, v)
         traverseNodes(v, params_)
         match (retTy_) {
             case Some(node) => node.traverse(v)
@@ -1014,6 +1039,7 @@ public class FuncDecl <: Decl {
                     "overloadOp: ${overloadedOperators_[0].value + overloadedOperators_[1].value}"
             }
         }
+        ret += dumpModal(this, currentIndent)
         ret += dumpNodes("-funcParams", funcParams, currentIndent)
 
         match (retTy_) {
@@ -1791,6 +1817,125 @@ public open class FuncParam <: Decl {
                 ret += getIndent(currentIndent) + "-expr: "
                 ret += v.dump(currentIndent)
             case None => ()
+        }
+        ret += getIndent(indent) + "}\n"
+        ret
+    }
+}
+
+// Available only when local_mode_api is enabled.
+@When[local_mode_api == "on"]
+public class ThisParam <: Decl {
+    init(thisTok: Token, modal: ModalInfo, comma: Token) {
+        super()
+        this.this_ = thisTok
+        this.modal_ = modal
+        this.comma_ = comma
+    }
+    public init(inputs: Tokens) {
+        super()
+        // ThisParam can only be produced by the parser inside a func param list;
+        // embed the tokens into a dummy func decl and extract the receiver,
+        // in the same way as parseFuncParam does for FuncParam.
+        // The dummy decl must contain no param other than the receiver itself,
+        // otherwise the extra params would be silently dropped.
+        var v = try {
+            // The dummy decl must consume the input tokens exactly. Otherwise
+            // the first declaration would be taken and trailing tokens (e.g.
+            // from 'this) {} func evil() {} func dummy(this') would be silently
+            // dropped, making the receiver not equivalent to the input.
+            let tokens = quote(func dummy($(inputs)) {})
+            let (decl, consumed) = parseDeclFragment(tokens)
+            if (consumed != tokens.size) {
+                throw ASTException("Cannot construct the 'ThisParam' node.")
+            }
+            match (decl as FuncDecl) {
+                case Some(fd) =>
+                    if (fd.funcParams.size != 0) {
+                        throw ASTException("Cannot construct the 'ThisParam' node.")
+                    }
+                    match (fd.thisParam) {
+                        case Some(tp) => tp
+                        case None => throw ASTException("Cannot construct the 'ThisParam' node.")
+                    }
+                case None => throw ASTException("Cannot construct the 'ThisParam' node.")
+            }
+        } catch (e: ParseASTException | ASTException) {
+            throw ASTException("Cannot construct the 'ThisParam' node.")
+        }
+        this.begin_ = v.beginPos
+        this.end_ = v.endPos
+        this.this_ = v.`this`
+        this.modal_ = v.modal_
+        this.comma_ = v.comma
+    }
+    public init() {
+        super()
+    }
+    private var this_: Token = Token(TokenKind.THIS)
+    var modal_: ModalInfo = emptyModalInfo
+    private var comma_: Token = Token()
+    public mut prop `this`: Token {
+        get() { this_ }
+        set(v) {
+            checkTokenType(v, THIS)
+            this_ = v
+        }
+    }
+    public mut prop modal: ModalInfo {
+        get() {
+            if (refEq(modal_, emptyModalInfo)) {
+                modal_ = ModalInfo()
+            }
+            return modal_
+        }
+        set(v) {
+            modal_ = v
+        }
+    }
+    public mut prop comma: Token {
+        get() { comma_ }
+        set(v) {
+            checkTokenType(v, COMMA)
+            comma_ = v
+        }
+    }
+    public func toTokens(): Tokens {
+        var ret = Tokens().append(this_)
+        if (!modal_.isEmpty()) {
+            ret.append(modal_.toTokens())
+        }
+        if (isValidToken(comma_)) {
+            ret.append(comma_)
+        }
+        return ret
+    }
+
+    public func traverse(v: Visitor): Unit {
+        v.visit(this)
+        super.traverse(v)
+        if (v.needBreakTraverse()) {
+            return
+        }
+        if (!modal_.isEmpty()) {
+            modal_.traverse(v)
+        }
+        return
+    }
+
+    protected func dump(indent: UInt16): String {
+        var ret: String = "ThisParam {\n"
+        currentIndent = indent
+        if (indent != 0 || beginNode) {
+            currentIndent++
+        }
+        ret += super.dump(currentIndent)
+        ret += getTokenIndent("-this", this_, currentIndent)
+        if (!modal_.isEmpty()) {
+            ret += modal_.dump(currentIndent)
+        }
+        if (isValidToken(comma_)) {
+            ret += getTokenIndent("-comma", comma_, currentIndent)
         }
         ret += getIndent(indent) + "}\n"
         ret

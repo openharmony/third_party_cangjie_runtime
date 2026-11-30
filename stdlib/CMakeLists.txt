@@ -10,7 +10,30 @@ cmake_minimum_required(VERSION 3.16.5)
 project(cangjie)
 # add path for custom CMake modules and add cmake modules
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/modules")
+# This branch's standard library contains local-mode declarations. Opt in here;
+# consumers that only reuse AddCangjieSource retain the module's OFF default.
+option(CANGJIE_ENABLE_LOCAL_MODE "Build the standard library with experimental local mode" ON)
+message(STATUS "Cangjie standard library local mode: ${CANGJIE_ENABLE_LOCAL_MODE}")
+# The experimental local-mode APIs are opt-in, independently of syntax support.
+option(CANGJIE_ENABLE_LOCAL_MODE_API "Compile the experimental local-mode APIs of the standard library" OFF)
+message(STATUS "Cangjie standard library local API: ${CANGJIE_ENABLE_LOCAL_MODE_API}")
+# The standard library sources reference local-mode syntax throughout, so the full project
+# cannot be built with the parser support disabled. Reject it here instead of letting the
+# failure surface as a flood of syntax errors. Reusing the AddCangjieSource module on its
+# own is unaffected: only this project-level configuration is restricted.
+if(NOT CANGJIE_ENABLE_LOCAL_MODE)
+    message(FATAL_ERROR
+        "The Cangjie standard library requires CANGJIE_ENABLE_LOCAL_MODE=ON; its sources use local-mode syntax.")
+endif()
 include(AddCangjieSource)
+
+# The experimental std.interop.arkts package follows the condition the caller passes to
+# the compiler: `--build-args "--cfg=arkts_interop=on"` enables the package. The value is
+# derived on every configure so it never goes stale.
+cangjie_build_args_has_arkts_interop(ARKTS_INTEROP_CFG_DEFAULT)
+set(CANGJIE_ENABLE_ARKTS_INTEROP ${ARKTS_INTEROP_CFG_DEFAULT} CACHE BOOL
+    "Build the experimental std.interop.arkts package" FORCE)
+message(STATUS "Cangjie standard library ArkTS interop: ${CANGJIE_ENABLE_ARKTS_INTEROP}")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_EXTENSIONS OFF)

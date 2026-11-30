@@ -12,6 +12,7 @@
 
 #include "Base/Macros.h"
 #include "Common/TypeDef.h"
+#include "Heap/Allocator/RegionSpace.h"
 #include "Heap/Collector/GcRequest.h"
 #include "RuntimeConfig.h"
 
@@ -28,7 +29,12 @@ public:
 
     // alloc returns a memory address, not an "object" pointer that has not been initialized
     static MAddress Allocate(size_t allocSize, AllocType allocType = AllocType::MOVEABLE_OBJECT);
+    static MAddress AllocateLocal(size_t allocSize);
     static inline void RequestGC(GCReason reason, bool async);
+
+private:
+    static RegionSpace* regionSpace;
+    static LocalObjectAllocator* localObjectAllocator;
 };
 } // namespace MapleRuntime
 #endif // MRT_HEAP_MANAGER_H

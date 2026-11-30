@@ -10,6 +10,7 @@ set(SRC_LIST
     "Allocator.cpp"
     "MemMap.cpp"
     "RegionFreeSlotList.cpp"
+    "LocalObjectAllocator.cpp"
     "RegionSpace.cpp"
     "RegionManager.cpp"
     "CartesianTree.cpp"

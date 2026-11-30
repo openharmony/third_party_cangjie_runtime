@@ -7,6 +7,7 @@
 // The Cangjie API is in Beta. For details on its capabilities and limitations, please refer to the README file.
 
 #include "GcStackInfo.h"
+#include "Heap/HeapVerifier.h"
 
 #include <stack>
 
@@ -16,16 +17,29 @@
 
 namespace MapleRuntime {
 #ifdef __arm__
-void GCStackInfo::VisitStackRoots(const RootVisitor& func, Mutator& mutator) const
+template<bool forVerify>
+bool GCStackInfo::VisitStackRootsImpl(const RootVisitor& func, Mutator& mutator, VerifyStackRootContext* context) const
 {
     RegSlotsMap regSlotsMap;
     for (const auto& frame : stack) {
         switch (frame.GetFrameType()) {
             case FrameType::MANAGED: {
-                TracingCollector::VisitStackRoots(func, regSlotsMap, frame, mutator);
+                if (forVerify) {
+                    if (!TracingCollector::VisitStackRootsForVerify(func, regSlotsMap, frame, *context)) {
+                        return false;
+                    }
+                } else {
+                    TracingCollector::VisitStackRoots(func, regSlotsMap, frame, mutator);
+                }
                 break;
             }
             case FrameType::STACKGROW:
+                if (forVerify) {
+                    context->pc = reinterpret_cast<uintptr_t>(frame.mFrame.GetIP());
+                    context->frame = reinterpret_cast<uintptr_t>(frame.mFrame.GetFA());
+                    context->location = VerifyStackRootContext::Location::NONE;
+                    return false;
+                }
                 LOG(RTLOG_FATAL, "STACKGROW frame is not supported in VisitStackRoots");
                 break;
             case FrameType::SAFEPOINT:
@@ -37,15 +51,12 @@ void GCStackInfo::VisitStackRoots(const RootVisitor& func, Mutator& mutator) con
             case FrameType::C2N_STUB:
                 TracingCollector::RecordC2NStubCalleeSaved(regSlotsMap, reinterpret_cast<Uptr>(frame.mFrame.GetFA()));
                 break;
-            case FrameType::EXSLUSIVE:
-                TracingCollector::RecordExclusiveStubCalleeSaved(regSlotsMap,
-                                                                 reinterpret_cast<Uptr>(frame.mFrame.GetFA()));
-                break;
             default: {
                 break;
             }
         }
     }
+    return true;
 }
 
 void GCStackInfo::VisitHeapReferencesOnStack(const RootVisitor& rootVisitor, const DerivedPtrVisitor& derivedPtrVisitor,
@@ -64,10 +75,6 @@ void GCStackInfo::VisitHeapReferencesOnStack(const RootVisitor& rootVisitor, con
                 break;
             case FrameType::C2N_STUB:
                 TracingCollector::RecordC2NStubCalleeSaved(regSlotsMap, reinterpret_cast<Uptr>(frame.mFrame.GetFA()));
-                break;
-            case FrameType::EXSLUSIVE:
-                TracingCollector::RecordExclusiveStubCalleeSaved(regSlotsMap,
-                                                                 reinterpret_cast<Uptr>(frame.mFrame.GetFA()));
                 break;
             case FrameType::STACKGROW:
                 LOG(RTLOG_FATAL, "STACKGROW frame is not supported in VisitHeapReferencesOnStack");
@@ -105,10 +112,6 @@ void RecordStackInfo::VisitStackRoots(const RootVisitor &func, Mutator &mutator)
             case FrameType::C2N_STUB:
                 TracingCollector::RecordC2NStubCalleeSaved(regSlotsMap, reinterpret_cast<Uptr>(frame->mFrame.GetFA()));
                 break;
-            case FrameType::EXSLUSIVE:
-                TracingCollector::RecordExclusiveStubCalleeSaved(regSlotsMap,
-                                                                 reinterpret_cast<Uptr>(frame->mFrame.GetFA()));
-                break;
             default: {
                 break;
             }
@@ -116,13 +119,20 @@ void RecordStackInfo::VisitStackRoots(const RootVisitor &func, Mutator &mutator)
     }
 }
 #else
-void GCStackInfo::VisitStackRoots(const RootVisitor& func, Mutator& mutator) const
+template<bool forVerify>
+bool GCStackInfo::VisitStackRootsImpl(const RootVisitor& func, Mutator& mutator, VerifyStackRootContext* context) const
 {
     RegSlotsMap regSlotsMap;
     for (const auto& frame : stack) {
         switch (frame.GetFrameType()) {
             case FrameType::MANAGED: {
-                TracingCollector::VisitStackRoots(func, regSlotsMap, frame, mutator);
+                if (forVerify) {
+                    if (!TracingCollector::VisitStackRootsForVerify(func, regSlotsMap, frame, *context)) {
+                        return false;
+                    }
+                } else {
+                    TracingCollector::VisitStackRoots(func, regSlotsMap, frame, mutator);
+                }
                 break;
             }
             case FrameType::SAFEPOINT:
@@ -131,7 +141,6 @@ void GCStackInfo::VisitStackRoots(const RootVisitor& func, Mutator& mutator) con
                 break;
             case FrameType::C2R_STUB:
             case FrameType::C2N_STUB:
-            case FrameType::EXSLUSIVE:
 #ifdef INTERPRETER_ENABLED
             case FrameType::INTERPRETER_C2I:
 #endif
@@ -169,6 +178,7 @@ void GCStackInfo::VisitStackRoots(const RootVisitor& func, Mutator& mutator) con
         },
         &markingStackVisitor);
 #endif
+    return true;
 }
 
 void GCStackInfo::VisitHeapReferencesOnStack(const RootVisitor& rootVisitor, const DerivedPtrVisitor& derivedPtrVisitor,
@@ -184,7 +194,6 @@ void GCStackInfo::VisitHeapReferencesOnStack(const RootVisitor& rootVisitor, con
             }
             case FrameType::C2R_STUB:
             case FrameType::C2N_STUB:
-            case FrameType::EXSLUSIVE:
 #ifdef INTERPRETER_ENABLED
             case FrameType::INTERPRETER_C2I:
 #endif
@@ -241,7 +250,6 @@ void RecordStackInfo::VisitStackRoots(const RootVisitor &func, Mutator &mutator)
                 break;
             case FrameType::C2R_STUB:
             case FrameType::C2N_STUB:
-            case FrameType::EXSLUSIVE:
                 TracingCollector::RecordStubCalleeSaved(regSlotsMap, reinterpret_cast<Uptr>(frame->mFrame.GetFA()));
                 break;
             default: {
@@ -431,6 +439,17 @@ extern "C" MRT_EXPORT int CJ_MCC_InitCJthreadStackInfo(uint32_t maxStrSize, void
     }
 
     return realStackSize;
+}
+
+void GCStackInfo::VisitStackRoots(const RootVisitor& func, Mutator& mutator) const
+{
+    VisitStackRootsImpl<false>(func, mutator, nullptr);
+}
+
+bool GCStackInfo::VisitStackRootsForVerify(const RootVisitor& func, Mutator& mutator,
+                                         VerifyStackRootContext& context) const
+{
+    return VisitStackRootsImpl<true>(func, mutator, &context);
 }
 
 } // namespace MapleRuntime

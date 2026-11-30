@@ -45,8 +45,8 @@ main() {
 Output:
 
 ```text
-byte1 (65) is within ASCII range: true
-byte2 (200) is within ASCII range: false
+Is byte1 (65) within ASCII range: true
+Is byte2 (200) within ASCII range: false
 ```
 
 #### func isAsciiControl()
@@ -80,9 +80,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x9) is an ASCII control character: true
-byte2 (0x32) is an ASCII control character: false
-byte3 (0x127) is an ASCII control character: true
+Is byte1 (0x9) an ASCII control character: true
+Is byte2 (0x32) an ASCII control character: false
+Is byte3 (0x127) an ASCII control character: true
 ```
 
 #### func isAsciiGraphic()
@@ -116,9 +116,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x33) is an ASCII graphic character: true
-byte2 (0x126) is an ASCII graphic character: true
-byte3 (0x32) is an ASCII graphic character: false
+Is byte1 (0x33) an ASCII graphic character: true
+Is byte2 (0x126) an ASCII graphic character: true
+Is byte3 (0x32) an ASCII graphic character: false
 ```
 
 #### func isAsciiHex()
@@ -152,9 +152,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x48) is an ASCII hexadecimal digit: true
-byte2 (0x70) is an ASCII hexadecimal digit: true
-byte3 (0x103) is an ASCII hexadecimal digit: false
+Is byte1 (0x48) an ASCII hexadecimal digit: true
+Is byte2 (0x70) an ASCII hexadecimal digit: true
+Is byte3 (0x103) an ASCII hexadecimal digit: false
 ```
 
 #### func isAsciiLetter()
@@ -188,9 +188,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x65) is an ASCII Latin letter: true
-byte2 (0x122) is an ASCII Latin letter: true
-byte3 (0x48) is an ASCII Latin letter: false
+Is byte1 (0x65) an ASCII Latin letter: true
+Is byte2 (0x122) an ASCII Latin letter: true
+Is byte3 (0x48) an ASCII Latin letter: false
 ```
 
 #### func isAsciiLowerCase()
@@ -224,9 +224,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x97) is an ASCII lowercase Latin letter: true
-byte2 (0x122) is an ASCII lowercase Latin letter: true
-byte3 (0x65) is an ASCII lowercase Latin letter: false
+Is byte1 (0x97) an ASCII lowercase Latin letter: true
+Is byte2 (0x122) an ASCII lowercase Latin letter: true
+Is byte3 (0x65) an ASCII lowercase Latin letter: false
 ```
 
 #### func isAsciiNumber()
@@ -260,9 +260,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x48) is an ASCII decimal digit: true
-byte2 (0x57) is an ASCII decimal digit: true
-byte3 (0x65) is an ASCII decimal digit: false
+Is byte1 (0x48) an ASCII decimal digit: true
+Is byte2 (0x57) an ASCII decimal digit: true
+Is byte3 (0x65) an ASCII decimal digit: false
 ```
 
 #### func isAsciiNumberOrLetter()
@@ -296,9 +296,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x48) is an ASCII decimal digit or Latin letter: true
-byte2 (0x65) is an ASCII decimal digit or Latin letter: true
-byte3 (0x32) is an ASCII decimal digit or Latin letter: false
+Is byte1 (0x48) an ASCII decimal digit or Latin letter: true
+Is byte2 (0x65) an ASCII decimal digit or Latin letter: true
+Is byte3 (0x32) an ASCII decimal digit or Latin letter: false
 ```
 
 #### func isAsciiOct()
@@ -332,9 +332,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x48) is an ASCII octal digit: true
-byte2 (0x55) is an ASCII octal digit: true
-byte3 (0x56) is an ASCII octal digit: false
+Is byte1 (0x48) an ASCII octal digit: true
+Is byte2 (0x55) an ASCII octal digit: true
+Is byte3 (0x56) an ASCII octal digit: false
 ```
 
 #### func isAsciiPunctuation()
@@ -368,9 +368,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x33) is an ASCII punctuation: true
-byte2 (0x44) is an ASCII punctuation: true
-byte3 (0x48) is an ASCII punctuation: false
+Is byte1 (0x33) an ASCII punctuation: true
+Is byte2 (0x44) an ASCII punctuation: true
+Is byte3 (0x48) an ASCII punctuation: false
 ```
 
 #### func isAsciiUpperCase()
@@ -404,9 +404,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x65) is an ASCII uppercase Latin letter: true
-byte2 (0x90) is an ASCII uppercase Latin letter: true
-byte3 (0x97) is an ASCII uppercase Latin letter: false
+Is byte1 (0x65) an ASCII uppercase Latin letter: true
+Is byte2 (0x90) an ASCII uppercase Latin letter: true
+Is byte3 (0x97) an ASCII uppercase Latin letter: false
 ```
 
 #### func isAsciiWhiteSpace()
@@ -440,9 +440,9 @@ main() {
 Output:
 
 ```text
-byte1 (0x9) is an ASCII whitespace character: true
-byte2 (0x32) is an ASCII whitespace character: true
-byte3 (0x65) is an ASCII whitespace character: false
+Is byte1 (0x9) an ASCII whitespace character: true
+Is byte2 (0x32) an ASCII whitespace character: true
+Is byte3 (0x65) an ASCII whitespace character: false
 ```
 
 #### func toAsciiLowerCase()
@@ -599,6 +599,53 @@ Returns:
 
 - [Bool](core_package_intrinsics.md#bool) - Returns `true` if empty, otherwise `false`.
 
+<!--Del_sink-->
+### func isEmpty()
+
+```cangjie
+func isEmpty(this @local?): Bool
+```
+
+Function: Determines whether the current collection is empty.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if empty, otherwise false.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local?` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let arr: Array<Int64> @local? = [1, 2, 3]
+    println("arr isEmpty: ${arr.isEmpty()}")
+    let empty: Array<Int64> @local? = []
+    println("empty isEmpty: ${empty.isEmpty()}")
+}
+```
+
+Output:
+
+```text
+arr isEmpty: false
+empty isEmpty: true
+```
+
+<!--DelEnd_sink-->
+
 ### func toArray()
 
 ```cangjie
@@ -611,6 +658,99 @@ Returns:
 
 - [Array](core_package_structs.md#struct-arrayt)\<T> - The resulting array after conversion.
 
+<!--Del_sink-->
+### func toArray()
+
+```cangjie
+func toArray(this @local?): Array<T> @local?
+```
+
+Function: Converts the current collection to an array.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+
+Returns:
+
+- [Array](core_package_structs.md#struct-arrayt)\<T> @local? - The resulting `@local?` array.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local?` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let arr: Array<Int64> @local? = [1, 2, 3]
+    let collection: Collection<Int64> @local? = arr
+    let copied: Array<Int64> @local? = collection.toArray()
+    println("size=${copied.size}")
+}
+```
+
+Output:
+
+```text
+size=3
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### func toArray()
+
+```cangjie
+func toArray(this @local!): Array<T> @local!
+```
+
+Function: Converts the current collection to an array.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local! - The current `@local!` instance on which the method is called.
+
+Returns:
+
+- [Array](core_package_structs.md#struct-arrayt)\<T> @local! - The resulting `@local!` array.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local!` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let arr: Array<Int64> @local! = [1, 2, 3]
+    let copied: Array<Int64> @local! = arr.toArray()
+    match (copied.first) {
+        case Some(v) => println("first=${v}")
+        case None => println("none")
+    }
+}
+```
+
+Output:
+
+```text
+first=1
+```
+
+<!--DelEnd_sink-->
 ## interface Comparable\<T>
 
 ```cangjie
@@ -731,6 +871,314 @@ Parameters:
 Returns:
 
 - [Bool](core_package_intrinsics.md#bool) - Returns `true` if greater than or equal, otherwise `false`.
+
+<!--Del_sink-->
+### func compare(T)
+
+```cangjie
+func compare(this @local?, other: T @local?): Ordering
+```
+
+Function: Determines the size relationship between the current instance and the instance specified by the parameter.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Ordering](core_package_enums.md#enum-ordering) - The comparison result.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local?` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Int64 @local? = 3
+    let c: Int64 @local? = 5
+    let r: Ordering = a.compare(c)
+    println("compare: ${r}")
+}
+```
+
+Output:
+
+```text
+compare: Ordering.LT
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### operator func ==(T)
+
+```cangjie
+operator func ==(this @local?, other: T @local?): Bool
+```
+
+Function: Determines whether the current instance is equal to the instance specified by the parameter. This function is the default implementation of this interface.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if equal to, otherwise false.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Int64 @local? = 3
+    let b: Int64 @local? = 3
+    let c: Int64 @local? = 5
+    println("a == b: ${a == b}")
+    println("a == c: ${a == c}")
+}
+```
+
+Output:
+
+```text
+a == b: true
+a == c: false
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### operator func <(T)
+
+```cangjie
+operator func <(this @local?, other: T @local?): Bool
+```
+
+Function: Determines whether the current instance is less than the instance specified by the parameter. This function is the default implementation of this interface.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if less than, otherwise false.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Int64 @local? = 3
+    let c: Int64 @local? = 5
+    println("a < c: ${a < c}")
+    println("c < a: ${c < a}")
+}
+```
+
+Output:
+
+```text
+a < c: true
+c < a: false
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### operator func >(T)
+
+```cangjie
+operator func >(this @local?, other: T @local?): Bool
+```
+
+Function: Determines whether the current instance is greater than the instance specified by the parameter. This function is the default implementation of this interface.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if greater than, otherwise false.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Int64 @local? = 3
+    let c: Int64 @local? = 5
+    println("c > a: ${c > a}")
+    println("a > c: ${a > c}")
+}
+```
+
+Output:
+
+```text
+c > a: true
+a > c: false
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### operator func <=(T)
+
+```cangjie
+operator func <=(this @local?, other: T @local?): Bool
+```
+
+Function: Determines whether the current instance is less than or equal to the instance specified by the parameter. This function is the default implementation of this interface.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if less than or equal to, otherwise false.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Int64 @local? = 3
+    let c: Int64 @local? = 5
+    println("a <= c: ${a <= c}")
+    println("c <= a: ${c <= a}")
+}
+```
+
+Output:
+
+```text
+a <= c: true
+c <= a: false
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### operator func >=(T)
+
+```cangjie
+operator func >=(this @local?, other: T @local?): Bool
+```
+
+Function: Determines whether the current instance is greater than or equal to the instance specified by the parameter. This function is the default implementation of this interface.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if greater than or equal to, otherwise false.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Int64 @local? = 3
+    let c: Int64 @local? = 5
+    println("c >= a: ${c >= a}")
+    println("a >= c: ${a >= c}")
+}
+```
+
+Output:
+
+```text
+c >= a: true
+a >= c: false
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+## interface Copyable
+
+```cangjie
+public interface Copyable {}
+```
+
+Function: An empty interface that marks copyable types.
+
+Part of the local-mode extension families are constrained by `T <: Copyable` (for example, the `@local` member extensions of [Array](core_package_structs.md#struct-arrayt)); only types implementing this interface can use those local extension members.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    // Int64 implements Copyable, enabling the constrained fill extension on a @local? array.
+    let arr: Array<Int64> @local? = [1, 2, 3]
+    arr.fill(0)
+    let f: Option<Int64> @local? = arr.first
+    match (f) {
+        case Some(v) => println("first=${v}")
+        case None => println("none")
+    }
+}
+```
+
+Output:
+
+```text
+first=0
+```
+
+<!--DelEnd_sink-->
 
 ## interface Countable\<T>
 
@@ -912,6 +1360,109 @@ Returns:
 
 - [Bool](core_package_intrinsics.md#bool) - Returns `true` if equal, otherwise `false`.
 
+<!--Del_sink-->
+### operator func ==(T)
+
+```cangjie
+operator func ==(this @local!, other: T @local!): Bool
+```
+
+Function: Determines whether the current instance is equal to the specified instance.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local! - The current `@local!` instance on which the method is called.
+- other: T @local! - The other `@local!` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if equal, otherwise false.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local!` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Array<Int64> @local! = Array<Int64>(1) {i => i}
+    let b: Array<Int64> @local! = Array<Int64>(1) {i => i}
+    // Array does not provide the @local! implementation of ==; the call hits the default implementation of the Equal interface
+    try {
+        println("eq=${a == b}")
+    } catch (e: UnimplementedException) {
+        println("caught: ${e.message}")
+    }
+}
+```
+
+Output:
+
+```text
+caught: Current Type does not implement '==' method for its @local! instance
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### operator func ==(T)
+
+```cangjie
+operator func ==(this @local?, other: T @local?): Bool
+```
+
+Function: Determines whether the current instance is equal to the specified instance.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if equal, otherwise false.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local?` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Array<Int64> @local! = Array<Int64>(1) {i => i}
+    let b: Array<Int64> @local! = Array<Int64>(1) {i => i}
+    let x: Array<Int64> @local? = a
+    let y: Array<Int64> @local? = b
+    // Array does not provide the @local? implementation of ==; the call hits the default implementation of the Equal interface
+    try {
+        println("eq=${x == y}")
+    } catch (e: UnimplementedException) {
+        println("caught: ${e.message}")
+    }
+}
+```
+
+Output:
+
+```text
+caught: Current Type does not implement '==' method for its @local? instance
+```
+
+<!--DelEnd_sink-->
 ## interface Equatable\<T>
 
 ```cangjie
@@ -922,7 +1473,7 @@ public interface Equatable<T> <: Equal<T> & NotEqual<T> {
 
 Function: This interface is a composite of equality and inequality comparison interfaces.
 
-This interface provides a default implementation for the `!=` operator overload. The default implementation determines its return value based on the return value of the `==` operation. For example: if `a == b` returns `true`, then `a != b` returns `false`; otherwise, it returns `true`.
+This interface provides a default implementation for the `!=` operator overload. The `@local!` form of the default implementation throws [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) directly; the other forms delegate the result to the `==` operation (that is, `!(this == other)`), and their failure behaviour depends on the delegated `==` implementation. For example: if `a == b` returns `true`, then `a != b` returns `false`; otherwise, it returns `true`.
 
 This interface has been implemented for some Cangjie types, including: [Unit](core_package_intrinsics.md#unit), [Bool](core_package_intrinsics.md#bool), [Rune](core_package_intrinsics.md#rune), [Int64](core_package_intrinsics.md#int64), [Int32](core_package_intrinsics.md#int32), [Int16](core_package_intrinsics.md#int16), [Int8](core_package_intrinsics.md#int8), [UIntNative](core_package_intrinsics.md#uintnative), [UInt64](core_package_intrinsics.md#uint64), [UInt32](core_package_intrinsics.md#uint32), [UInt16](core_package_intrinsics.md#uint16), [UInt8](core_package_intrinsics.md#uint8), [Float64](core_package_intrinsics.md#float64), [Float32](core_package_intrinsics.md#float32), [Float16](core_package_intrinsics.md#float16), [String](core_package_structs.md#struct-string), [Array](core_package_structs.md#struct-arrayt), [Box](core_package_classes.md#class-boxt), [ArrayList](../../collection/collection_package_api/collection_package_class.md#class-arraylistt), [HashSet](../../collection/collection_package_api/collection_package_class.md#class-hashsett-where-t--hashable--equatablet).
 
@@ -945,32 +1496,286 @@ Parameters:
 
 Returns:
 
-- [Bool](core_package_intrinsics.md#bool) - Returns `true` if not equal, otherwise `false`.## interface GreaterOrEqual\<T>
+- [Bool](core_package_intrinsics.md#bool) - Returns `true` if not equal, otherwise `false`.
+
+<!--Del_sink-->
+### operator func !=(T)
 
 ```cangjie
-public interface GreaterOrEqual<T> {
-    operator func >=(rhs: T): Bool
-}
+operator func !=(this @local!, other: T @local!): Bool
 ```
 
-Function: This interface represents the greater-than-or-equal-to operation.
+Function: Determines whether the current instance is not equal to the specified instance.
 
-### operator func >=(T)
-
-```cangjie
-operator func >=(rhs: T): Bool
-```
-
-Function: Determines whether the current instance of type `T` is greater than or equal to the instance of type `T` pointed to by the parameter.
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
 
 Parameters:
 
-- rhs: T - Another instance to be compared with the current instance.
+- this @local! - The current `@local!` instance on which the method is called.
+- other: T @local! - The other `@local!` instance to compare with.
 
 Returns:
 
-- [Bool](core_package_intrinsics.md#bool) - Returns true if greater than or equal, otherwise returns false.
+- [Bool](core_package_intrinsics.md#bool) - Returns true if not equal, otherwise false.
 
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local!` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Array<Int64> @local! = Array<Int64>(1) {i => i}
+    let b: Array<Int64> @local! = Array<Int64>(1) {i => i}
+    // Array does not provide the @local! implementation of !=; the call hits the default implementation of the Equatable interface
+    try {
+        println("ne=${a != b}")
+    } catch (e: UnimplementedException) {
+        println("caught: ${e.message}")
+    }
+}
+```
+
+Output:
+
+```text
+caught: Current Type does not implement '!=' method for its @local! instance
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### operator func !=(T)
+
+```cangjie
+operator func !=(this @local?, other: T @local?): Bool
+```
+
+Function: Determines whether the current instance is not equal to the specified instance. This function is a default implementation of this interface; the default implementation delegates the result to the `==` operation (i.e., `!(this == other)`).
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if not equal, otherwise false.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - The default implementation itself does not throw directly; the exception propagates when the delegated `==` implementation throws it, for example when the type does not provide the `@local?` implementation of `==` and the default implementation of the [Equal](#interface-equalt) interface is hit.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let a: Array<Int64> @local! = Array<Int64>(1) {i => i}
+    let b: Array<Int64> @local! = Array<Int64>(1) {i => i}
+    let x: Array<Int64> @local? = a
+    let y: Array<Int64> @local? = b
+    // The default implementation delegates to ==; Array does not provide the @local? implementation of ==, so the call finally hits the default implementation of the Equal interface
+    try {
+        println("ne=${x != y}")
+    } catch (e: UnimplementedException) {
+        println("caught: ${e.message}")
+    }
+}
+```
+
+Output:
+
+```text
+caught: Current Type does not implement '==' method for its @local? instance
+```
+
+<!--DelEnd_sink-->
+<!--Del-->
+## interface ForeignRuntime\<T> where T <: ForeignRuntime\<T>
+
+```cangjie
+public interface ForeignRuntime<T> where T <: ForeignRuntime<T> {
+    static func memberAccess(e: Extern<T>, field: String): Extern<T>
+    static func indexedAccess(e: Extern<T>, index: Any): Extern<T>
+    static func memberUpdate(e: Extern<T>, field: String, value: Any): Unit
+    static func indexedUpdate(e: Extern<T>, index: Any, value: Any): Unit
+    static func functionCall(e: Extern<T>, args: Array<Any>): Extern<T>
+    static func fromExtern<R>(h: Extern<T>): R
+    static func toExtern<R>(v: R): Extern<T>
+}
+```
+
+Function: This interface represents a foreign runtime.
+
+Member accesses, index accesses, calls, and member and element updates on [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> instances, and implicit conversions to [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T>, are implemented by the static functions of this interface.
+
+> **Note:**
+>
+> Unsupported platform: OpenHarmony.
+
+### static func fromExtern\<R>(Extern\<T>)
+
+```cangjie
+static func fromExtern<R>(h: Extern<T>): R
+```
+
+Function: Converts a foreign value to a value of type `R`.
+
+> **Note:**
+>
+> An [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet) instance can be constructed from an arbitrary representation, so implementations of [ForeignRuntime](core_package_interfaces.md#interface-foreignruntimet-where-t--foreignruntimet) must check its type.
+
+Parameters:
+
+- h: [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The foreign value.
+
+Returns:
+
+- R - The converted value.
+
+Exceptions:
+
+- [ExternConversionException](core_package_exceptions.md#class-externconversionexception) - Thrown if the conversion fails.
+- [ForeignRuntimeException](core_package_exceptions.md#class-foreignruntimeexception) - Thrown if the foreign runtime throws an exception.
+
+### static func functionCall(Extern\<T>, Array\<Any>)
+
+```cangjie
+static func functionCall(e: Extern<T>, args: Array<Any>): Extern<T>
+```
+
+Function: Calls a foreign value. It implements `e(args)`.
+
+Parameters:
+
+- e: [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The foreign value.
+- args: [Array](core_package_structs.md#struct-arrayt)\<[Any](core_package_interfaces.md#interface-any)> - The arguments.
+
+Returns:
+
+- [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The result of the call.
+
+Exceptions:
+
+- [ExternFunctionAccessException](core_package_exceptions.md#class-externfunctionaccessexception) - Thrown if the foreign value is not callable.
+- [ExternFunctionCallException](core_package_exceptions.md#class-externfunctioncallexception) - Thrown if the arguments are wrong.
+- [ForeignRuntimeException](core_package_exceptions.md#class-foreignruntimeexception) - Thrown if the foreign runtime throws an exception.
+
+### static func indexedAccess(Extern\<T>, Any)
+
+```cangjie
+static func indexedAccess(e: Extern<T>, index: Any): Extern<T>
+```
+
+Function: Gets an element of a foreign value. It implements `e[index]`.
+
+Parameters:
+
+- e: [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The foreign value.
+- index: [Any](core_package_interfaces.md#interface-any) - The index.
+
+Returns:
+
+- [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The element at the index.
+
+Exceptions:
+
+- [ExternIndexedAccessException](core_package_exceptions.md#class-externindexedaccessexception) - Thrown if the index is wrong or out of bounds.
+- [ForeignRuntimeException](core_package_exceptions.md#class-foreignruntimeexception) - Thrown if the foreign runtime throws an exception.
+
+### static func indexedUpdate(Extern\<T>, Any, Any)
+
+```cangjie
+static func indexedUpdate(e: Extern<T>, index: Any, value: Any): Unit
+```
+
+Function: Updates an element of a foreign value. It implements `e[index] = value`.
+
+Parameters:
+
+- e: [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The foreign value.
+- index: [Any](core_package_interfaces.md#interface-any) - The index.
+- value: [Any](core_package_interfaces.md#interface-any) - The new value.
+
+Exceptions:
+
+- [ExternIndexedAccessException](core_package_exceptions.md#class-externindexedaccessexception) - Thrown if the index is wrong or out of bounds.
+- [ForeignRuntimeException](core_package_exceptions.md#class-foreignruntimeexception) - Thrown if the foreign runtime throws an exception.
+
+### static func memberAccess(Extern\<T>, String)
+
+```cangjie
+static func memberAccess(e: Extern<T>, field: String): Extern<T>
+```
+
+Function: Gets a member of a foreign value. It implements `e.field`.
+
+Parameters:
+
+- e: [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The foreign value.
+- field: [String](core_package_structs.md#struct-string) - The member name.
+
+Returns:
+
+- [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The value of the member.
+
+Exceptions:
+
+- [ExternMemberAccessException](core_package_exceptions.md#class-externmemberaccessexception) - Thrown if the member does not exist.
+- [ForeignRuntimeException](core_package_exceptions.md#class-foreignruntimeexception) - Thrown if the foreign runtime throws an exception.
+
+### static func memberUpdate(Extern\<T>, String, Any)
+
+```cangjie
+static func memberUpdate(e: Extern<T>, field: String, value: Any): Unit
+```
+
+Function: Updates a member of a foreign value. It implements `e.field = value`.
+
+Parameters:
+
+- e: [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The foreign value.
+- field: [String](core_package_structs.md#struct-string) - The member name.
+- value: [Any](core_package_interfaces.md#interface-any) - The new value.
+
+Exceptions:
+
+- [ExternMemberAccessException](core_package_exceptions.md#class-externmemberaccessexception) - Thrown if the member does not exist.
+- [ForeignRuntimeException](core_package_exceptions.md#class-foreignruntimeexception) - Thrown if the foreign runtime throws an exception.
+
+### static func toExtern\<R>(R)
+
+```cangjie
+static func toExtern<R>(v: R): Extern<T>
+```
+
+Function: Converts a value of type `R` to a foreign value. It is called implicitly when a value of type `R` is used where [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> is expected.
+
+Parameters:
+
+- v: R - The value to convert.
+
+Returns:
+
+- [Extern](core_package_structs.md#struct-externt-where-t--foreignruntimet)\<T> - The converted foreign value.
+
+Exceptions:
+
+- [ExternConversionException](core_package_exceptions.md#class-externconversionexception) - Thrown if the conversion fails.
+- [ForeignRuntimeException](core_package_exceptions.md#class-foreignruntimeexception) - Thrown if the foreign runtime throws an exception.
+
+<!--DelEnd-->
 ## interface Greater\<T>
 
 ```cangjie
@@ -997,6 +1802,32 @@ Returns:
 
 - [Bool](core_package_intrinsics.md#bool) - Returns true if greater, otherwise returns false.
 
+## interface GreaterOrEqual\<T>
+
+```cangjie
+public interface GreaterOrEqual<T> {
+    operator func >=(rhs: T): Bool
+}
+```
+
+Function: This interface represents the greater-than-or-equal-to operation.
+
+### operator func >=(T)
+
+```cangjie
+operator func >=(rhs: T): Bool
+```
+
+Function: Determines whether the current instance of type `T` is greater than or equal to the instance of type `T` pointed to by the parameter.
+
+Parameters:
+
+- rhs: T - Another instance to be compared with the current instance.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if greater than or equal, otherwise returns false.
+
 ## interface Hashable
 
 ```cangjie
@@ -1021,6 +1852,95 @@ Returns:
 
 - [Int64](core_package_intrinsics.md#int64) - Returns the hash value of the instance type.
 
+<!--Del_sink-->
+### func hashCode()
+
+```cangjie
+func hashCode(this @local?): Int64
+```
+
+Function: Computes the hash value of the current instance.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+
+Returns:
+
+- [Int64](core_package_intrinsics.md#int64) - Returns the hash value of the instance type.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local?` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let ord: Ordering @local? = Ordering.LT
+    // Ordering provides the @local? implementation of hashCode
+    println("h=${ord.hashCode()}")
+}
+```
+
+Output:
+
+```text
+h=1
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### func hashCode()
+
+```cangjie
+func hashCode(this @local!): Int64
+```
+
+Function: Computes the hash value of the current instance.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local! - The current `@local!` instance on which the method is called.
+
+Returns:
+
+- [Int64](core_package_intrinsics.md#int64) - Returns the hash value of the instance type.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local!` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let ord: Ordering @local! = Ordering.GT
+    // Ordering provides the @local! implementation of hashCode
+    println("h=${ord.hashCode()}")
+}
+```
+
+Output:
+
+```text
+h=3
+```
+
+<!--DelEnd_sink-->
 ## interface Hasher
 
 ```cangjie
@@ -1260,32 +2180,103 @@ Returns:
 
 - [Iterator](core_package_classes.md#class-iteratort)\<E> - The iterator.
 
-## interface LessOrEqual\<T>
+<!--Del_sink-->
+### func iterator()
 
 ```cangjie
-public interface LessOrEqual<T> {
-    operator func <=(rhs: T): Bool
-}
+func iterator(this @local!): Iterator<E> @local!
 ```
 
-Function: This interface represents the less-than-or-equal-to operation.
+Function: Obtains the iterator of the current instance; the returned iterator is bound to the same local region as the current instance.
 
-### operator func <=(T)
-
-```cangjie
-operator func <=(rhs: T): Bool
-```
-
-Function: Determines whether the current instance of type `T` is less than or equal to the instance of type `T` pointed to by the parameter.
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
 
 Parameters:
 
-- rhs: T - Another instance to be compared with the current instance.
+- this @local! - The current `@local!` instance on which the method is called.
 
 Returns:
 
-- [Bool](core_package_intrinsics.md#bool) - Returns true if less than or equal, otherwise returns false.
+- [Iterator](core_package_classes.md#class-iteratort)\<E> @local! - The iterator.
 
+Exceptions:
+
+- [IllegalStateException](../../core/core_package_api/core_package_exceptions.md#class-illegalstateexception) - Thrown when the current type does not provide the corresponding `@local!` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let arr: Array<Int64> @local! = [1, 2, 3]
+    // Array provides the @local! implementation of iterator
+    let it: Iterator<Int64> @local! = arr.iterator()
+    match (it.next()) {
+        case Some(v) => println("first=${v}")
+        case None => println("none")
+    }
+}
+```
+
+Output:
+
+```text
+first=1
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### func iterator()
+
+```cangjie
+func iterator(this @local?): Iterator<E> @local?
+```
+
+Function: Obtains the iterator of the current instance; the returned iterator is bound to the same local region as the current instance.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+
+Returns:
+
+- [Iterator](core_package_classes.md#class-iteratort)\<E> @local? - The iterator.
+
+Exceptions:
+
+- [IllegalStateException](../../core/core_package_api/core_package_exceptions.md#class-illegalstateexception) - Thrown when the current type does not provide the corresponding `@local?` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let arr: Array<Int64> @local? = [1, 2, 3]
+    // Array provides the @local? implementation of iterator
+    let it: Iterator<Int64> @local? = arr.iterator()
+    match (it.next()) {
+        case Some(v) => println("first=${v}")
+        case None => println("none")
+    }
+}
+```
+
+Output:
+
+```text
+first=1
+```
+
+<!--DelEnd_sink-->
 ## interface Less\<T>
 
 ```cangjie
@@ -1311,6 +2302,32 @@ Parameters:
 Returns:
 
 - [Bool](core_package_intrinsics.md#bool) - Returns true if less, otherwise returns false.
+
+## interface LessOrEqual\<T>
+
+```cangjie
+public interface LessOrEqual<T> {
+    operator func <=(rhs: T): Bool
+}
+```
+
+Function: This interface represents the less-than-or-equal-to operation.
+
+### operator func <=(T)
+
+```cangjie
+operator func <=(rhs: T): Bool
+```
+
+Function: Determines whether the current instance of type `T` is less than or equal to the instance of type `T` pointed to by the parameter.
+
+Parameters:
+
+- rhs: T - Another instance to be compared with the current instance.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if less than or equal, otherwise returns false.
 
 ## interface NotEqual\<T>
 
@@ -1338,6 +2355,122 @@ Returns:
 
 - [Bool](core_package_intrinsics.md#bool) - Returns true if not equal, otherwise returns false.
 
+<!--Del_sink-->
+### operator func !=(T)
+
+```cangjie
+operator func !=(this @local!, other: T @local!): Bool
+```
+
+Function: Determines whether the current instance is not equal to the specified instance.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local! - The current `@local!` instance on which the method is called.
+- other: T @local! - The other `@local!` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if not equal, otherwise false.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local!` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+class MyType <: NotEqual<MyType> {
+    public operator func !=(other: MyType): Bool {
+        true
+    }
+    public exclave init(this @local!) {}
+}
+
+main() {
+    let a: MyType @local! = MyType() @local!
+    let b: MyType @local! = MyType() @local!
+    // MyType does not provide the @local! implementation of !=; the call hits the default implementation of the NotEqual interface
+    try {
+        println("ne=${a != b}")
+    } catch (e: UnimplementedException) {
+        println("caught: ${e.message}")
+    }
+}
+```
+
+Output:
+
+```text
+caught: Current Type does not implement '!=' method for its @local! instance
+```
+
+<!--DelEnd_sink-->
+
+<!--Del_sink-->
+### operator func !=(T)
+
+```cangjie
+operator func !=(this @local?, other: T @local?): Bool
+```
+
+Function: Determines whether the current instance is not equal to the specified instance.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+- other: T @local? - The other `@local?` instance to compare with.
+
+Returns:
+
+- [Bool](core_package_intrinsics.md#bool) - Returns true if not equal, otherwise false.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local?` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+class MyType <: NotEqual<MyType> {
+    public operator func !=(other: MyType): Bool {
+        true
+    }
+    public exclave init(this @local!) {}
+    public exclave init(this @local?) {}
+}
+
+main() {
+    let a: MyType @local? = MyType() @local?
+    let b: MyType @local? = MyType() @local?
+    // MyType does not provide the @local? implementation of !=; the call hits the default implementation of the NotEqual interface
+    try {
+        println("ne=${a != b}")
+    } catch (e: UnimplementedException) {
+        println("caught: ${e.message}")
+    }
+}
+```
+
+Output:
+
+```text
+caught: Current Type does not implement '!=' method for its @local? instance
+```
+
+<!--DelEnd_sink-->
 ## interface Resource
 
 ```cangjie
@@ -1351,6 +2484,14 @@ Function: This interface is used for resource management, typically for closing 
 
 Types implementing this interface can achieve automatic resource release in `try-with-resource` syntax contexts.
 
+### func close()
+
+```cangjie
+func close(): Unit
+```
+
+Function: Closes the resource.
+
 ### func isClosed()
 
 ```cangjie
@@ -1363,13 +2504,7 @@ Returns:
 
 - [Bool](core_package_intrinsics.md#bool) - Returns true if already closed, otherwise returns false.
 
-### func close()
-
-```cangjie
-func close(): Unit
-```
-
-Function: Closes the resource.## interface ThreadContext
+## interface ThreadContext
 
 ```cangjie
 public interface ThreadContext {
@@ -1383,7 +2518,6 @@ Function: Cangjie thread context interface.
 When users create a `thread`, in addition to the default `spawn` expression parameters, they can also pass instances of different [ThreadContext](core_package_interfaces.md#interface-threadcontext) types to select different thread contexts, thereby controlling concurrent behavior to some extent.
 
 Currently, users are not allowed to implement the [ThreadContext](core_package_interfaces.md#interface-threadcontext) interface themselves. The Cangjie language provides `MainThreadContext` based on usage scenarios. For specific definitions, please refer to the terminal framework library.
-
 
 ### func end()
 
@@ -1426,3 +2560,48 @@ Function: Obtains the string representation of an instance type.
 Returns:
 
 - [String](core_package_structs.md#struct-string) - Returns the string representation of the instance type.
+<!--Del_sink-->
+### func toString()
+
+```cangjie
+func toString(this @local?): String @local!
+```
+
+Function: Converts the current instance to an outputtable string; the returned string is bound to the caller's local region.
+
+> **Note:**
+>
+> - Experimental API, for test verification only; the specification and implementation may still change; use with caution.
+> - Platform not supported: OpenHarmony.
+
+Parameters:
+
+- this @local? - The current `@local?` instance on which the method is called.
+
+Returns:
+
+- [String](core_package_structs.md#struct-string) @local! - Returns the string representation of the instance type.
+
+Exceptions:
+
+- [UnimplementedException](../../core/core_package_api/core_package_exceptions.md#class-unimplementedexception) - Thrown when the current type does not provide the corresponding `@local?` implementation.
+
+Example:
+
+<!-- verify -->
+```cangjie
+main() {
+    let n: Int64 @local? = 42
+    // Int64 provides the @local? implementation of toString
+    let s: String @local! = n.toString()
+    println(s)
+}
+```
+
+Output:
+
+```text
+42
+```
+
+<!--DelEnd_sink-->

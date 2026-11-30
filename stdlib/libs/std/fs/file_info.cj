@@ -23,9 +23,17 @@ public struct FileInfo <: Equatable<FileInfo> {
     public init(path: Path) {
         this(path, true)
     }
+    @When[local_mode_api == "on"]
+    public exclave init(this @local!, path: Path @local!) {
+        this(path, true)
+    }
 
     public init(path: String) {
         this(Path(path), true)
+    }
+    @When[local_mode_api == "on"]
+    public exclave init(this @local!, path: String @local!) {
+        this(Path(path) @local!, true)
     }
 
     /**
@@ -37,10 +45,25 @@ public struct FileInfo <: Equatable<FileInfo> {
         }
         _path = toAbsolutePath(path)
     }
+    @When[local_mode_api == "on"]
+    exclave init(this @local!, path: Path @local!, isCheckPath: Bool) {
+        if (isCheckPath && !exists(path)) {
+            throw FSException("The input path `${path}` does not exist.")
+        }
+        _path = toAbsolutePath(path)
+    }
 
     public prop name: String {
         get() {
             _path.fileName
+        }
+    }
+    @When[local_mode_api == "on"]
+    public prop name: String @local? {
+        get() {
+            exclave {
+                _path.fileName
+            }
         }
     }
 
@@ -55,6 +78,12 @@ public struct FileInfo <: Equatable<FileInfo> {
     }
 
     public prop path: Path {
+        get() {
+            _path
+        }
+    }
+    @When[local_mode_api == "on"]
+    public prop path: Path @local? {
         get() {
             _path
         }
@@ -96,6 +125,12 @@ public struct FileInfo <: Equatable<FileInfo> {
     public prop size: Int64 {
         get() {
             return callNativeFunc(CJ_FS_PathSize, "Failed to get file size.")
+        }
+    }
+    @When[local_mode_api == "on"]
+    public prop size: Int64 @local? {
+        get() {
+            callNativeFunc(CJ_FS_PathSize, "Failed to get file size.")
         }
     }
 
@@ -187,12 +222,52 @@ public struct FileInfo <: Equatable<FileInfo> {
     /**
      * @throws FSException if cPath is invalid
      */
+    @When[local_mode_api == "on"]
     private func callNativeFunc(nativeFunction: CFunc<(CString) -> Int8>, shouldFixLongPath!: Bool = true): Bool {
         unsafe {
+            let raw = _path.toString()
             let pathStr = if (shouldFixLongPath) {
-                fixLongPath(_path.toString())
+                fixLongPath(raw)
             } else {
-                _path.toString()
+                raw
+            }
+            let cPath = LibC.mallocCString(pathStr)
+            var ret: Int8 = nativeFunction(cPath)
+            LibC.free(cPath)
+            if (ret < 0) {
+                throw FSException("Failed to get file information for '${pathStr}': native function returned '${ret}'.")
+            }
+            return ret > 0
+        }
+    }
+
+    @When[local_mode_api == "on"]
+    private func callNativeFunc(this @local?, nativeFunction: CFunc<(CString) -> Int8>, shouldFixLongPath!: Bool = true): Bool {
+        unsafe {
+            let raw = _path.toString()
+            let pathStr = if (shouldFixLongPath) {
+                fixLongPath(raw)
+            } else {
+                raw
+            }
+            let cPath = LibC.mallocCString(pathStr)
+            var ret: Int8 = nativeFunction(cPath)
+            LibC.free(cPath)
+            if (ret < 0) {
+                throw FSException("Native function error return ${ret}.")
+            }
+            return ret > 0
+        }
+    }
+
+    @When[local_mode_api != "on"]
+    private func callNativeFunc(nativeFunction: CFunc<(CString) -> Int8>, shouldFixLongPath!: Bool = true): Bool {
+        unsafe {
+            let raw = _path.toString()
+            let pathStr = if (shouldFixLongPath) {
+                fixLongPath(raw)
+            } else {
+                raw
             }
             let cPath = LibC.mallocCString(pathStr)
             var ret: Int8 = nativeFunction(cPath)
@@ -208,13 +283,63 @@ public struct FileInfo <: Equatable<FileInfo> {
      * @throws FSException if cPath is invalid
      * @throws FSException if operation not permitted on Windows
      */
+    @When[local_mode_api == "on"]
     private func callNativeFunc(nativeFunction: CFunc<(CString, Bool) -> Int8>, flag: Bool,
         shouldFixLongPath!: Bool = true): Bool {
         unsafe {
+            let raw = _path.toString()
             let pathStr = if (shouldFixLongPath) {
-                fixLongPath(_path.toString())
+                fixLongPath(raw)
             } else {
-                _path.toString()
+                raw
+            }
+            let cPath = LibC.mallocCString(pathStr)
+            let ret: Int8 = nativeFunction(cPath, flag)
+            LibC.free(cPath)
+            if (ret == -1) {
+                throw FSException("Failed to set permission for '${pathStr}': native function returned '${ret}'.")
+            } else if (ret == -4) {
+                throw FSException("Cannot set permission on '${pathStr}': operation not permitted.")
+            } else if (ret == -2) {
+                throw FSException("Failed to set permission for '${pathStr}': invalid argument.")
+            }
+            return ret > 0
+        }
+    }
+
+    @When[local_mode_api == "on"]
+    private func callNativeFunc(this @local?, nativeFunction: CFunc<(CString, Bool) -> Int8>, flag: Bool,
+        shouldFixLongPath!: Bool = true): Bool {
+        unsafe {
+            let raw = _path.toString()
+            let pathStr = if (shouldFixLongPath) {
+                fixLongPath(raw)
+            } else {
+                raw
+            }
+            let cPath = LibC.mallocCString(pathStr)
+            let ret: Int8 = nativeFunction(cPath, flag)
+            LibC.free(cPath)
+            if (ret == -1) {
+                throw FSException("Native function error return ${ret}.")
+            } else if (ret == -4) {
+                throw FSException("Operation not permitted!")
+            } else if (ret == -2) {
+                throw FSException("Invalid argument!")
+            }
+            return ret > 0
+        }
+    }
+
+    @When[local_mode_api != "on"]
+    private func callNativeFunc(nativeFunction: CFunc<(CString, Bool) -> Int8>, flag: Bool,
+        shouldFixLongPath!: Bool = true): Bool {
+        unsafe {
+            let raw = _path.toString()
+            let pathStr = if (shouldFixLongPath) {
+                fixLongPath(raw)
+            } else {
+                raw
             }
             let cPath = LibC.mallocCString(pathStr)
             let ret: Int8 = nativeFunction(cPath, flag)
@@ -233,12 +358,52 @@ public struct FileInfo <: Equatable<FileInfo> {
     /**
      * @throws FSException if `nativeFunction` returns negative error code
      */
+    @When[local_mode_api == "on"]
     private func callNativeFunc(nativeFunction: CFunc<(CString) -> Int64>, msg: String, shouldFixLongPath!: Bool = true): Int64 {
         unsafe {
+            let raw = _path.toString()
             let pathStr = if (shouldFixLongPath) {
-                fixLongPath(_path.toString())
+                fixLongPath(raw)
             } else {
-                _path.toString()
+                raw
+            }
+            let cPath: CString = LibC.mallocCString(pathStr)
+            let ret: Int64 = nativeFunction(cPath)
+            LibC.free(cPath)
+            if (ret < 0) {
+                throw FSException("${msg} for '${pathStr}': error code '${ret}'.")
+            }
+            return ret
+        }
+    }
+
+    @When[local_mode_api == "on"]
+    private func callNativeFunc(this @local?, nativeFunction: CFunc<(CString) -> Int64>, msg: String, shouldFixLongPath!: Bool = true): Int64 {
+        unsafe {
+            let raw = _path.toString()
+            let pathStr = if (shouldFixLongPath) {
+                fixLongPath(raw)
+            } else {
+                raw
+            }
+            let cPath: CString = LibC.mallocCString(pathStr)
+            let ret: Int64 = nativeFunction(cPath)
+            LibC.free(cPath)
+            if (ret < 0) {
+                throw FSException("${msg} Native function return ${ret}.")
+            }
+            return ret
+        }
+    }
+
+    @When[local_mode_api != "on"]
+    private func callNativeFunc(nativeFunction: CFunc<(CString) -> Int64>, msg: String, shouldFixLongPath!: Bool = true): Int64 {
+        unsafe {
+            let raw = _path.toString()
+            let pathStr = if (shouldFixLongPath) {
+                fixLongPath(raw)
+            } else {
+                raw
             }
             let cPath: CString = LibC.mallocCString(pathStr)
             let ret: Int64 = nativeFunction(cPath)

@@ -607,6 +607,18 @@ public:
         return enqueBitmap->IsMarked(offset);
     }
 
+    bool IsLoadedWeakRef(size_t offset)
+    {
+        if (IsLargeRegion()) {
+            return metadata.isEnqueued == 1;
+        }
+        RegionBitmap* enqueBitmap = GetEnqueueBitmap();
+        if (enqueBitmap == nullptr) {
+            return false;
+        }
+        return enqueBitmap->IsMarked(offset);
+    }
+
     ALWAYS_INLINE size_t GetAddressOffset(MAddress address)
     {
         DCHECK(GetRegionStart() <= address);
@@ -754,7 +766,8 @@ public:
         MemorySet(reinterpret_cast<uintptr_t>(unitAddress), size, 0, size);
         void* ret = mmap(unitAddress, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0);
         if (ret == MAP_FAILED) {
-            LOG(RTLOG_ERROR, "region mmmap fixed failed");
+            int error = errno;
+            LOG(RTLOG_ERROR, "region mmap fixed failed, address: %p, size: %zu, errno: %d", unitAddress, size, error);
         } else if (ret != reinterpret_cast<void*>(unitAddress)) {
             LOG(RTLOG_ERROR, "mmap fixed at wrong addr %p->%p", unitAddress, ret);
         }
@@ -1056,6 +1069,50 @@ public:
     bool IsOld0() const { return metadata.isOld0 == 1; }
 
     RegionType GetRegionType() const { return static_cast<RegionType>(metadata.regionType); }
+
+    // Only valid during WGC PostTrace, before the Preforward pause.
+    // Live candidate mark bits remain available throughout that interval.
+    bool IsWgcCollectionRegion() const
+    {
+        switch (GetRegionType()) {
+            case RegionType::FROM_REGION:
+            case RegionType::UNMOVABLE_FROM_REGION:
+            case RegionType::RAW_POINTER_PINNED_REGION:
+            case RegionType::FULL_PINNED_REGION:
+            case RegionType::LARGE_REGION:
+            // A stale weak-field snapshot must not treat retired storage as a
+            // retained allocation region. Its dead referent is rejected by mark.
+            case RegionType::GARBAGE_REGION:
+            case RegionType::FREE_REGION:
+                return true;
+            case RegionType::THREAD_LOCAL_REGION:
+            case RegionType::RECENT_FULL_REGION:
+            case RegionType::RECENT_PINNED_REGION:
+            case RegionType::RECENT_LARGE_REGION:
+            case RegionType::TL_RAW_POINTER_REGION:
+            case RegionType::TL_LARGE_RAW_POINTER_REGION:
+                return false;
+            default:
+                LOG(RTLOG_ERROR, "unexpected WGC PostTrace region type %u", GetRegionType());
+                return true;
+        }
+    }
+
+    // Generational PostTrace weak reads require mark checks outside retained allocation regions.
+    bool IsGgcCollectionRegion() const
+    {
+        switch (GetRegionType()) {
+            case RegionType::THREAD_LOCAL_REGION:
+            case RegionType::RECENT_FULL_REGION:
+            case RegionType::RECENT_PINNED_REGION:
+            case RegionType::RECENT_LARGE_REGION:
+            case RegionType::TL_RAW_POINTER_REGION:
+            case RegionType::TL_LARGE_RAW_POINTER_REGION:
+                return false;
+            default:
+                return true;
+        }
+    }
     UnitRole GetUnitRole() const { return static_cast<UnitRole>(metadata.unitRole); }
 
     size_t GetUnitIdx() const { return RegionInfo::UnitInfo::GetUnitIdx(reinterpret_cast<const UnitInfo*>(this)); }
@@ -1078,7 +1135,7 @@ public:
     int32_t IncRawPointerObjectCount()
     {
         int32_t oldCount = __atomic_fetch_add(&metadata.rawPointerObjectCount, 1, __ATOMIC_SEQ_CST);
-        CHECK_DETAIL(oldCount >= 0, "region %p has wrong raw pointer count %d", this);
+        CHECK_DETAIL(oldCount >= 0, "region %p has wrong raw pointer count %d", this, oldCount);
         CHECK_DETAIL(oldCount < MAX_RAW_POINTER_COUNT, "inc raw-pointer-count overflow");
         return oldCount;
     }
@@ -1257,6 +1314,57 @@ public:
     }
 
 private:
+    friend class Verifier;
+
+    // Diagnostic lookup only: unlike RouteObject/FindToVersion this never
+    // prepares a route, promotes a region, or asserts on an unmarked object.
+    BaseObject* FindRecordedRouteForVerify(BaseObject* fromObj)
+    {
+        uintptr_t address = reinterpret_cast<uintptr_t>(fromObj);
+        uintptr_t start = GetRegionStart();
+        if (!IsGhostFromRegion() || address < start || address >= metadata.regionEnd0 ||
+            (address - start) % sizeof(uintptr_t) != 0) {
+            return nullptr;
+        }
+        RouteState state = GetRouteState();
+        if (state != ROUTED && state != COMPACTED && state != FORWARDED && state != PROMOTED &&
+            state != HALF_PROMOTED) {
+            return nullptr;
+        }
+        if (metadata.routeInfo.kind == RouteInfo::RouteKind::FORWARDING_TABLE) {
+            auto* table = metadata.routeInfo.GetForwardingTable();
+            return table == nullptr ? nullptr : table->GetRoute(fromObj);
+        }
+        return FindRecordedCopyRouteForVerify(address - start);
+    }
+
+    BaseObject* FindRecordedCopyRouteForVerify(size_t offset)
+    {
+        if (metadata.routeInfo.kind != RouteInfo::RouteKind::COPY_ROUTE || metadata.liveInfo0 == nullptr) {
+            return nullptr;
+        }
+        auto* live = metadata.liveInfo0;
+        if ((live->markBitmap == nullptr || !live->markBitmap->IsMarked(offset)) &&
+            (live->resurrectBitmap == nullptr || !live->resurrectBitmap->IsMarked(offset))) {
+            return nullptr;
+        }
+        uint64_t bytes = live->GetPreLiveBytes(offset, GetGhostRegionSize());
+        const auto& route = metadata.routeInfo.copyRoute;
+        uintptr_t destination = route.toRegion1StartAddress;
+        if (bytes >= route.toRegion1UsedBytes) {
+            if (route.toRegion2Idx == RouteInfo::INVALID_VALUE ||
+                route.toRegion2Idx >= UnitInfo::totalUnitCount) {
+                return nullptr;
+            }
+            destination = GetRegionInfo(route.toRegion2Idx)->GetRegionStart();
+            bytes -= route.toRegion1UsedBytes;
+        }
+        if (destination == 0 || bytes > std::numeric_limits<uintptr_t>::max() - destination) {
+            return nullptr;
+        }
+        return reinterpret_cast<BaseObject*>(destination + bytes);
+    }
+
     static constexpr int32_t MAX_RAW_POINTER_COUNT = std::numeric_limits<int32_t>::max();
     static constexpr int32_t BIT_LENGTH = 5;
     enum RegionStateBitPos : uint8_t {
@@ -1283,7 +1391,7 @@ private:
             uint32_t prevRegionIdx; // support fast deletion for region list.
 
             uint32_t liveByteCount;
-            int32_t rawPointerObjectCount;
+            uint32_t nextRegionIdx0; // used to traverse ghost regions.
         };
 
         union {
@@ -1299,8 +1407,8 @@ private:
         uintptr_t regionEnd0;
         RouteInfo routeInfo;
 
-        // used to traverse ghost region.
-        uint32_t nextRegionIdx0;
+        // Keep raw pointer count near the role/state read on the pin path.
+        int32_t rawPointerObjectCount;
 
         // the writing operation in C++ Bit-Field feature is not atomic, if we wants to
         // change the value, we must use specific interface implenmented by BitField.
@@ -1469,6 +1577,8 @@ private:
     private:
         UnitMetadata metadata;
     };
+
+    static_assert(sizeof(RegionInfo::UnitInfo) == sizeof(UnitMetadata), "unexpected UnitInfo size");
 
     void InitRegionInfo(size_t nUnit, UnitRole uClass)
     {

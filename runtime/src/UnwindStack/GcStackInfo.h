@@ -11,6 +11,7 @@
 #define MRT_GC_STACKINFO_H
 
 #include "Base/LogFile.h"
+#include "Heap/HeapVerifier.h"
 #include "StackInfo.h"
 #include "StackMap/StackMapTypeDef.h"
 
@@ -34,8 +35,13 @@ public:
     ~GCStackInfo() override = default;
     void FillInStackTrace() override;
     void VisitStackRoots(const RootVisitor& func, Mutator& mutator) const;
+    bool VisitStackRootsForVerify(
+        const RootVisitor& func, Mutator& mutator, VerifyStackRootContext& context) const;
     void VisitHeapReferencesOnStack(const RootVisitor& rootVisitor, const DerivedPtrVisitor& derivedPtrVisitor,
                                     Mutator& mutator) const;
+private:
+    template<bool forVerify>
+    bool VisitStackRootsImpl(const RootVisitor& func, Mutator& mutator, VerifyStackRootContext* context) const;
 };
 
 class RecordStackInfo : public GCStackInfo {

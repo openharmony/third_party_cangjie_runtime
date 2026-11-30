@@ -180,6 +180,8 @@ public enum TokenKind <: ToString {
     | THROWING /*  "throwing"         */
     | DOUBLE_COLON /*  "::"               */
     | FEATURES /*   "features"         */
+    | @When[local_mode_api == "on"] EXCLAVE /*  "exclave"          */
+    | @When[local_mode_api == "on"] DEMODE /*   "demode"           */
     | ...
 
     public operator func ==(right: TokenKind): Bool {
@@ -848,7 +850,7 @@ public enum TokenKind <: ToString {
                 case ILLEGAL => true
                 case _ => false
             }
-            case _ => false
+            case _ => eqKindVariant(this, right)
         }
     }
 
@@ -1024,7 +1026,7 @@ public enum TokenKind <: ToString {
             case THROWING => return "THROWING"
             case FEATURES => return "FEATURES"
             case ILLEGAL => return "ILLEGAL"
-            case _ => return "INVALID_TOKENKIND"
+            case _ => return kindToStringVariant(this)
         }
     }
 
@@ -1065,7 +1067,7 @@ public enum TokenKind <: ToString {
  * XXX: To add TokenPrecedence? Use map if map can solve the problem.
  * The ORDER MUST be the SAME as the ones in Tokens.inc.
  */
-let PATTERNS: Array<(TokenKind, String, String)> = [
+let BASE_PATTERNS: Array<(TokenKind, String, String)> = [
     (TokenKind.DOT, "dot", "."),
     (TokenKind.COMMA, "comma", ","),
     (TokenKind.LPAREN, "l_paren", "("),
@@ -1232,6 +1234,7 @@ let PATTERNS: Array<(TokenKind, String, String)> = [
     (TokenKind.DOUBLE_COLON, "double_colon", "::"),
     (TokenKind.FEATURES, "features", "features"),
 ]
+let PATTERNS: Array<(TokenKind, String, String)> = BASE_PATTERNS.concat(getVariantPatterns())
 
 /**
  * Conversion function for Enum to UInt16
@@ -1403,7 +1406,7 @@ func getTokenID(tk: TokenKind): UInt16 {
         case TokenKind.HANDLE => return 161
         case TokenKind.DOUBLE_COLON => return 163
         case TokenKind.FEATURES => return 164
-        case _ => return 162
+        case _ => return getTokenIDVariant(tk)
     }
 }
 
