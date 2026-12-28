@@ -212,7 +212,7 @@ public class ArrayList<T> <: List<T> {
     var mySize: Int64
 
     /* Defines the ArrayList version. */
-    var myVersion: Int64 = 0
+    protected var myVersion: Int64 = 0
 
     /* Defines the ArrayList default capacity */
     private static const DEFAULT_CAPACITY: Int64 = 16
@@ -878,9 +878,9 @@ public class ArrayList<T> <: List<T> {
     @Frozen
     public func removeIf(predicate: (T) -> Bool): Unit {
         var i: Int64 = 0
+        let lockVersion = myVersion
         for (j in 0..mySize) {
             var item = myData[j]
-            let lockVersion = myVersion
             let needDelete = predicate(item)
             if (myVersion != lockVersion) {
                 throw ConcurrentModificationException("The predicate cannot contain a modify operation.")
@@ -1581,11 +1581,17 @@ public class ArrayList<T> <: List<T> {
     @Frozen
     @Deprecated[message: "Use global function `public func sort<T>(data: ArrayList<T>, by!: (T, T) -> Ordering, stable!: Bool = false, descending!: Bool = false): Unit` in std.sort instead."]
     public func sortBy(stable!: Bool, comparator!: (T, T) -> Ordering): Unit {
+        let snapshot = this.toArray()
+        let lockVersion = myVersion
         if (stable) {
-            stableSort(this.myData[0..this.size], comparator)
+            stableSort(snapshot, comparator)
         } else {
-            unstableSort(this.myData[0..this.size], comparator)
+            unstableSort(snapshot, comparator)
         }
+        if (myVersion != lockVersion) {
+            throw ConcurrentModificationException("The comparator cannot contain a modify operation.")
+        }
+        snapshot.copyTo(this.myData, 0, 0, snapshot.size)
         myVersion++
     }
 
@@ -1599,7 +1605,13 @@ public class ArrayList<T> <: List<T> {
     @Frozen
     @Deprecated[message: "Use global function `public func sort<T>(data: ArrayList<T>, by!: (T, T) -> Ordering, stable!: Bool = false, descending!: Bool = false): Unit` in std.sort instead."]
     public func sortBy(comparator!: (T, T) -> Ordering): Unit {
-        unstableSort(this.myData[0..this.size], comparator)
+        let snapshot = this.toArray()
+        let lockVersion = myVersion
+        unstableSort(snapshot, comparator)
+        if (myVersion != lockVersion) {
+            throw ConcurrentModificationException("The comparator cannot contain a modify operation.")
+        }
+        snapshot.copyTo(this.myData, 0, 0, snapshot.size)
         myVersion++
     }
 
