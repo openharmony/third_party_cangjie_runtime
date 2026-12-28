@@ -66,8 +66,7 @@ template("cangjie_prebuilts") {
 
   foreach(full_lib, fullname_prebuilt_libs) {
     ohos_prebuilt_shared_library(full_lib.name) {
-      # The SDK ships pcre2 under the pcre2/ subdirectory of runtime/lib/<triple>.
-      source = "${prebuilt_libs_path}/pcre2/${full_lib.name}"
+      source = "${prebuilt_libs_path}/${full_lib.name}"
       enable_strip = true
       install_enable = true
       part_name = "cangjie_runtime"
