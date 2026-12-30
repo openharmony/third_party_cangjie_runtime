@@ -1276,7 +1276,7 @@ Parameters:
 
 Exceptions:
 
-- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - Thrown if prefixLen is out of range.
+- [IllegalFormatException](../../core/core_package_api/core_package_exceptions.md#class-illegalformatexception) - Thrown if prefixLen is out of range.
 
 Returns:
 
@@ -1749,6 +1749,10 @@ public func send(buffer: Array<Byte>, flags: Int32): Unit
 
 Function: Sends data to the connected peer.
 
+> **Note:**
+>
+> If the [RawSocket](net_package_classes.md#class-rawsocket) is of type `DATAGRAM`, the data packet size must not exceed 65507 bytes. A single send larger than this limit has undefined behavior: it may fail, or it may be split into multiple packets. Avoid such sends.
+
 Parameters:
 
 - buffer: [Array](../../core/core_package_api/core_package_structs.md#struct-arrayt)\<[Byte](../../core/core_package_api/core_package_types.md#type-byte)> - The data to send.
@@ -1766,6 +1770,10 @@ public func sendTo(addr: RawAddress, buffer: Array<Byte>, flags: Int32): Unit
 ```
 
 Function: Sends data to the target address. If the [RawSocket](net_package_classes.md#class-rawsocket) is of type `DATAGRAM`, the data packet size must not exceed 65507 bytes.
+
+> **Note:**
+>
+> A single send larger than 65507 bytes has undefined behavior: it may fail, or it may be split into multiple packets. Avoid such sends.
 
 Parameters:
 
@@ -1904,6 +1912,10 @@ public mut prop bindToDevice: ?String
 Function: Sets and reads the bound network interface.
 
 This option is a hint to the operating system; whether it takes effect depends on platform support. Windows does not support this option: the set value is only stored and never applied to the underlying socket.
+
+> **Note:**
+>
+> On platforms that support `SO_BINDTODEVICE` (such as Linux), an empty string means removing the device binding per kernel semantics: the socket is not bound to any network interface and no exception is thrown. Device names are interpreted with C-string semantics and are truncated at the first `\0`, so the binding applies to the truncated name. Do not pass an empty string or a name containing `\0`; the application should validate that the device name is non-empty and contains no `\0`.
 
 Type: ?[String](../../core/core_package_api/core_package_structs.md#struct-string)
 
@@ -2260,6 +2272,10 @@ Function: Sets and reads the bound network interface.
 
 This option is a hint to the operating system; whether it takes effect depends on platform support. Windows does not support this option: the set value is only stored and never applied to the underlying socket.
 
+> **Note:**
+>
+> On platforms that support `SO_BINDTODEVICE` (such as Linux), an empty string means removing the device binding per kernel semantics: the socket is not bound to any network interface and no exception is thrown. Device names are interpreted with C-string semantics and are truncated at the first `\0`, so the binding applies to the truncated name. Do not pass an empty string or a name containing `\0`; the application should validate that the device name is non-empty and contains no `\0`.
+
 Type: ?[String](../../core/core_package_api/core_package_structs.md#struct-string)
 
 ### prop keepAlive
@@ -2293,6 +2309,7 @@ Function: Sets and reads the `SO_LINGER` attribute. The default value is system-
 > - If `SO_LINGER` is set to `Some(Duration.Zero)`, the connection will be aborted immediately (closed via RST packet) when the socket closes.
 > - The granularity of the linger duration is one second: positive values below one second are applied as one second.
 > - If `SO_LINGER` is set to `None`, when the socket closes, the connection will be immediately closed. If there are pending characters to send, the connection will be closed using FIN-ACK. If there are remaining characters to send, the connection will be closed using RST.
+> - On macOS/iOS, due to kernel limitations (`SO_LINGER` is counted in ticks and stored as a 16-bit signed integer), the effective wait duration is approximately 1/100 of the set value, and values greater than or equal to 32768 seconds wrap around and cause abnormal behavior. Do not rely on the precise behavior of this option on macOS/iOS; to ensure pending data is sent, explicitly flush before closing the connection (for example, call shutdown(Write) and wait) and then close it.
 
 Type: ?[Duration](../../core/core_package_api/core_package_structs.md#struct-duration)
 
@@ -2491,6 +2508,12 @@ public func connect(timeout!: ?Duration = None): Unit
 ```
 
 Function: Connects to the remote socket. Automatically binds the local address, so no additional binding operation is required.
+
+> **Note:**
+>
+> - While `connect` is in progress, other threads calling `localAddress`, `remoteAddress` or `toString()` on the same instance will block until `connect` returns (completes or times out).
+> - To abort an in-progress `connect` from another thread, call `close()` directly: `close()` is not affected by this blocking, and it interrupts `connect` and makes it throw.
+> - To read address information, do so after `connect` returns; after `close()`, calling `localAddress` or `remoteAddress` throws `SocketException`.
 
 Parameters:
 
@@ -2928,7 +2951,13 @@ Function: Connects to a specific remote address. The configuration can be undone
 
 Only datagrams from this remote address will be accepted. Must be called after `bind`. After this operation, the port will start receiving ICMP messages. If an abnormal message is received, `send/sendTo` may fail.
 
+The peer filtering is guaranteed only while the connection state is stable; if `connect`/`disconnect`/`close` are invoked concurrently with `receive` on the same instance, the filtering is no longer guaranteed during and after such changes, and datagrams arriving in that window may be collected by later `receive` operations. To receive and validate the sender during concurrent connection state changes, use `receiveFrom` and validate the returned sender address yourself (see the `receive` description).
+
 The remote address must have the same address family as the local one, and the family is determined by the written form of the address: an IPv4-mapped IPv6 address (`::ffff:x.y.z.w`) belongs to INET6. If the local address is IPv4 (for example, `0.0.0.0`) and the remote address is an IPv4-mapped form, [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) is thrown. Use the dotted IPv4 form or convert the address to the equivalent [IPv4Address](net_package_classes.md#class-ipv4address) first.
+
+> **Note:**
+>
+> Concurrently calling `connect`/`disconnect` on the same socket instance is not supported. If the same instance needs to be operated on from multiple threads, synchronization must be performed externally.
 
 Parameters:
 
@@ -2946,6 +2975,12 @@ public func disconnect(): Unit
 ```
 
 Function: Stops the connection. Cancels receiving datagrams only from the specified peer. Can be called before `connect` and can be called multiple times.
+
+> **Note:**
+>
+> Concurrently calling `connect`/`disconnect` on the same socket instance is not supported. If the same instance needs to be operated on from multiple threads, synchronization must be performed externally.
+
+Note: during and after concurrent connection state changes, the peer filtering configured by `connect` is not guaranteed, and datagrams arriving in that window may be collected by later `receive` operations.
 
 ### func getSocketOption(Int32, Int32, CPointer\<Unit>, CPointer\<UIntNative>)
 
@@ -3038,6 +3073,8 @@ public func receive(buffer: Array<Byte>): Int64
 ```
 
 Function: Receives datagrams from the address connected via `connect`.
+
+Note: this function filters datagrams by the peer specified via `connect` and requires a stable connection state; if `connect`/`disconnect`/`close` are invoked concurrently from other threads, the filtering is not guaranteed during and after such concurrent changes. To validate the sender yourself, use `receiveFrom` and compare the returned sender address with the peer address recorded locally before the concurrent changes (the address passed to `connect`); avoid reading the `remoteAddress` property during concurrent changes, as it may be cleared or race with them.
 
 Parameters:
 
@@ -3336,6 +3373,10 @@ Function: Creates an unconnected [UnixDatagramSocket](net_package_classes.md#cla
 
 This file type can be checked for existence using [isSock](../../posix/posix_package_api/posix_package_funcs.md#func-issockstring)() and deleted using the [unlink](../../posix/posix_package_api/posix_package_funcs.md#func-unlinkstring)() interface.
 
+> **Note:**
+>
+> Do not set `bindAt` to an empty string: on Linux, the socket binds to an `abstract` address (the name is 108 `\0` bytes), which is not subject to filesystem permission checks, and any local process can connect.
+
 Parameters:
 
 - bindAt!: [String](../../core/core_package_api/core_package_structs.md#struct-string) - The file address to bind. The file address should not exist; it will be created during `bind`.
@@ -3377,6 +3418,8 @@ Function: Connects to a specific remote address, which can be undone using `disc
 
 Only accepts packets from this remote address. By default, `bind` is executed, so no additional `bind` call is needed. After this operation, the port will start receiving ICMP packets. If an abnormal packet is received, `send/sendTo` may fail.
 
+The peer filtering is guaranteed only while the connection state is stable: do not invoke `connect`/`disconnect`/`close` concurrently with `receive` on the same instance. During and after such concurrent changes the filtering is no longer guaranteed, and packets arriving in that window may be collected by later `receive` operations. To receive and validate the sender during concurrent connection state changes, use `receiveFrom` and validate the returned sender address yourself (see the `receive` description).
+
 Parameters:
 
 - remote: [SocketAddress](net_package_classes.md#class-socketaddress) - The remote socket address.
@@ -3395,6 +3438,8 @@ Function: Connects to a specific remote address, which can be undone using `disc
 
 Only accepts packets from this remote address. Must be called after `bind`. After this operation, the port will start receiving ICMP packets. If an abnormal packet is received, `send/sendTo` may fail.
 
+The peer filtering is guaranteed only while the connection state is stable: do not invoke `connect`/`disconnect`/`close` concurrently with `receive` on the same instance. During and after such concurrent changes the filtering is no longer guaranteed, and packets arriving in that window may be collected by later `receive` operations. To receive and validate the sender during concurrent connection state changes, use `receiveFrom` and validate the returned sender address yourself (see the `receive` description).
+
 Parameters:
 
 - remotePath: [String](../../core/core_package_api/core_package_structs.md#struct-string) - The remote file address.
@@ -3410,6 +3455,8 @@ public func disconnect(): Unit
 ```
 
 Function: Stops the connection. Cancels receiving packets only from the specified peer. Can be called before `connect` and can be called multiple times.
+
+Note: do not invoke `disconnect` concurrently with `receive` on the same instance; the peer filtering configured by `connect` is not guaranteed while the connection state is being changed concurrently.
 
 Exceptions:
 
@@ -3482,6 +3529,8 @@ public func receive(buffer: Array<Byte>): Int64
 ```
 
 Function: Receives packets from the address connected via `connect`.
+
+Note: this function filters packets by the peer specified via `connect` and requires a stable connection state; if `connect`/`disconnect`/`close` are invoked concurrently from other threads, the filtering is not guaranteed during and after such concurrent changes. To validate the sender yourself, use `receiveFrom` and compare the returned sender address with the peer address recorded locally before the concurrent changes (the address passed to `connect`); avoid reading the `remoteAddress` property during concurrent changes, as it may be cleared or race with them.
 
 Parameters:
 
@@ -3735,6 +3784,10 @@ public init(bindAt!: String)
 Function: Creates an unconnected [UnixServerSocket](net_package_classes.md#class-unixserversocket) instance.
 
 This file type can be checked for existence via [isSock](../../posix/posix_package_api/posix_package_funcs.md#func-issockstring) and deleted via the [unlink](../../posix/posix_package_api/posix_package_funcs.md#func-unlinkstring)() interface.
+
+> **Note:**
+>
+> Do not set `bindAt` to an empty string: on Linux, the socket binds to an `abstract` address (the name is 108 `\0` bytes), which is not subject to filesystem permission checks, and any local process can connect.
 
 Parameters:
 
@@ -4129,6 +4182,10 @@ Function: This class implements Unix Domain Socket addresses. A UnixSocketAddres
 
 If the path is an empty string, it represents an `unnamed` address. If the path starts with `\0`, it represents an `abstract` address. The path of a non-`abstract` address must not contain `\0` in the middle. For `abstract` addresses, the name is length-delimited per the `unix(7)` convention: constructed via `init(Array<Byte>)`, interior `\0` bytes within the name are allowed; constructed via `init(String)`, the name must not contain `\0` in the middle.
 
+> **Note:**
+>
+> When an empty-string address is bound or connected on Linux, the underlying call passes an all-zero `sun_path` with length `sizeof(sockaddr_un)`, and the kernel treats it as an `abstract` address per the `unix(7)` convention (the name is 108 `\0` bytes). `abstract` addresses are not subject to filesystem permission checks, and any local process can connect. Do not use an empty-string path; the application should validate that the path is not empty.
+
 Parent Types:
 
 - [SocketAddress](#class-socketaddress)
@@ -4200,7 +4257,7 @@ Exceptions:
 public func getAddressBytes(): Array<Byte>
 ```
 
-Function: Returns the raw IP address of this [UnixSocketAddress](net_package_classes.md#class-unixsocketaddress) object, with content layout matching the `sockaddr_un` format.
+Function: Returns the raw address of this [UnixSocketAddress](net_package_classes.md#class-unixsocketaddress) object, using the fixed cross-platform effective byte layout of `sockaddr_un` (little-endian family + path bytes), without the `sun_len` field present in BSD native sockaddr.
 
 Returns:
 

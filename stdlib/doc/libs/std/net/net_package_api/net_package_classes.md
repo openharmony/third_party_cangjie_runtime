@@ -1745,7 +1745,7 @@ v6: Some([2001:250:1006:dff0:4913:2aa5:8075:7c10]:8080)
 public func getAddressBytes(): Array<Byte>
 ```
 
-功能：返回此 [IPSocketAddress](net_package_classes.md#class-ipsocketaddress) 对象的原始地址的 [Array](../../core/core_package_api/core_package_structs.md#struct-arrayt)\<[Byte](../../core/core_package_api/core_package_types.md#type-byte)> 表示，内容布局与 `sockaddr_in` 或 `sockaddr_in6` 一致。
+功能：返回此 [IPSocketAddress](net_package_classes.md#class-ipsocketaddress) 对象的原始地址的 [Array](../../core/core_package_api/core_package_structs.md#struct-arrayt)\<[Byte](../../core/core_package_api/core_package_types.md#type-byte)> 表示，布局为跨平台固定的 `sockaddr_in`/`sockaddr_in6` 字节布局（地址族小端、端口和地址大端，IPv6 末尾为 scope ID 小端），不含 macOS/iOS 原生 sockaddr 的 `sa_len` 字段。
 
 返回值：
 
@@ -3174,7 +3174,7 @@ public func getPrefix(prefixLen: UInt8): IPPrefix
 
 异常：
 
-- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - 如果 prefixLen 大小超出范围，抛出异常。
+- [IllegalFormatException](../../core/core_package_api/core_package_exceptions.md#class-illegalformatexception) - 如果 prefixLen 大小超出范围，抛出异常。
 
 示例：
 <!-- verify -->
@@ -3921,6 +3921,7 @@ public class RawSocket {
 >
 > - 当前 [RawSocket](net_package_classes.md#class-rawsocket) 已经验证的功能包括 TCP、UDP、UDS 以及 ICMP 协议套接字，其他类型使用上可能存在预期之外的问题。
 > - 此外，由于接口的开放性，可以使用 `connect` 再 `listen` 的组合，部分场景可能存在预期外的问题。建议开发者使用时遵循正常的调用逻辑，避免产生问题。
+> - [RawSocket](net_package_classes.md#class-rawsocket) 实例不保证线程安全：不支持多线程并发调用同一实例的任何方法（包括 `close`，以及 `close` 与读写等其他操作的并发）。多线程场景请使用 `std.sync` 提供的锁等同步手段自行协调，确保同一实例同一时刻至多一个操作在执行。
 
 ### prop localAddr <sup>(deprecated)</sup>
 
@@ -4393,7 +4394,11 @@ Received message: Hello, cangjie server.
 public func close(): Unit
 ```
 
-功能：关闭当前 [RawSocket](net_package_classes.md#class-rawsocket) 实例。
+功能：关闭当前 [RawSocket](net_package_classes.md#class-rawsocket) 实例。接口允许多次调用，仅第一次调用生效。
+
+> **注意：**
+>
+> 同一 [RawSocket](net_package_classes.md#class-rawsocket) 实例不支持多线程并发调用 `close`，也不支持 `close` 与其他读写等操作的并发调用。多线程场景请使用 `std.sync` 提供的锁等同步手段自行协调。
 
 示例：
 <!-- verify -->
@@ -4830,6 +4835,10 @@ public func send(buffer: Array<Byte>, flags: Int32): Unit
 
 功能：向连接的对端发送数据。
 
+> **注意：**
+>
+> 若 [RawSocket](net_package_classes.md#class-rawsocket) 是 `DATAGRAM` 类型，发送的数据包大小不允许超过 65507 字节。超过该大小的单次发送行为未定义：发送可能失败，也可能被拆分为多个数据报，应避免此类发送。
+
 参数：
 
 - buffer: [Array](../../core/core_package_api/core_package_structs.md#struct-arrayt)\<[Byte](../../core/core_package_api/core_package_types.md#type-byte)> - 数据。
@@ -4904,6 +4913,10 @@ public func sendTo(addr: RawAddress, buffer: Array<Byte>, flags: Int32): Unit
 ```
 
 功能：向目标地址发送数据。若 [RawSocket](net_package_classes.md#class-rawsocket) 是 `DATAGRAM` 类型，发送的数据包大小不允许超过 65507 字节。
+
+> **注意：**
+>
+> 超过 65507 字节的单次发送行为未定义：发送可能失败，也可能被拆分为多个数据报，应避免此类发送。
 
 参数：
 
@@ -5311,6 +5324,10 @@ public mut prop bindToDevice: ?String
 功能：设置和读取绑定网卡。
 
 该选项为操作系统提示，是否生效取决于平台支持情况；Windows 平台不支持该选项，设置的值仅被保存，不会应用到底层套接字。
+
+> **注意：**
+>
+> 在 Linux 等支持 `SO_BINDTODEVICE` 的平台上，空字符串按内核语义表示移除设备绑定：套接字不会被绑定到任何网卡，且不抛出异常。设备名按 C 字符串语义处理，遇到 `\0` 即被截断，实际绑定到截断后的名称。请勿传入空字符串或含 `\0` 的设备名，应用侧应自行校验网卡名非空且不含 `\0`。
 
 类型：?[String](../../core/core_package_api/core_package_structs.md#struct-string)
 
@@ -6229,6 +6246,10 @@ public mut prop bindToDevice: ?String
 
 该选项为操作系统提示，是否生效取决于平台支持情况；Windows 平台不支持该选项，设置的值仅被保存，不会应用到底层套接字。
 
+> **注意：**
+>
+> 在 Linux 等支持 `SO_BINDTODEVICE` 的平台上，空字符串按内核语义表示移除设备绑定：套接字不会被绑定到任何网卡，且不抛出异常。设备名按 C 字符串语义处理，遇到 `\0` 即被截断，实际绑定到截断后的名称。请勿传入空字符串或含 `\0` 的设备名，应用侧应自行校验网卡名非空且不含 `\0`。
+
 类型：?[String](../../core/core_package_api/core_package_structs.md#struct-string)
 
 示例：
@@ -6351,6 +6372,10 @@ public mut prop linger: ?Duration
 > - 如果 `SO_LINGER` 被设置为 `Some(Duration.Zero)`，套接字关闭时连接将被立即异常终止（通过 RST 报文关闭）。
 > - linger 的时间粒度为秒，小于 1 秒的正值将按 1 秒生效。
 > - 如果 `SO_LINGER` 被设置为 `None`，当套接字关闭时，连接将被立即关闭，如果当前等待发送的字符，使用 FIN-ACK 关闭连接，当还有剩余待发送的字符时，使用 RST 关闭连接。
+
+> **注意：**
+>
+> - macOS/iOS 平台上，受内核实现限制（`SO_LINGER` 以 tick 为单位计时，且存储为 16 位有符号数），实际生效的等待时长约为设置值的 1/100，且设置大于等于 32768 秒的值会产生回绕等异常行为。不建议依赖该选项在 macOS/iOS 上的精确行为；如需确保数据发送完成，请在关闭连接前显式完成冲刷确认（如 shutdown(Write) 并等待）后再关闭连接。
 
 类型：?[Duration](../../core/core_package_api/core_package_structs.md#struct-duration)
 
@@ -6912,6 +6937,12 @@ public func connect(timeout!: ?Duration = None): Unit
 ```
 
 功能：连接远端套接字，会自动绑定本地地址，因此不需要进行额外的绑定操作。
+
+> **注意：**
+>
+> - `connect` 进行期间，其他线程调用同一实例的 `localAddress`/`remoteAddress`/`toString()` 会阻塞，直到 `connect` 返回（连接建立或超时）。
+> - 若需在其他线程中止正在进行的连接，应直接调用 `close()`：`close()` 不受上述阻塞影响，且会中断 `connect` 并使其抛出异常。
+> - 需要读取地址信息时，应在 `connect` 返回后再读取；`close()` 之后调用 `localAddress`/`remoteAddress` 会抛出 `SocketException`。
 
 参数：
 
@@ -8242,7 +8273,13 @@ public func connect(remote: SocketAddress): Unit
 
 仅接受该远端地址的报文。必须在调用 `bind` 后执行。此操作执行后，端口将开始接收 ICMP 报文，若收到异常报文后，可能导致 `send/sendTo` 执行失败。
 
+该对端过滤仅在连接状态稳定期间有效；若 `connect`/`disconnect`/`close` 与 `receive` 在同一实例上并发调用，过滤在并发期间及之后不再保证，期间到达的其他来源报文可能被后续 `receive` 操作收取。如需在并发变更连接状态期间接收并甄别来源，可使用 `receiveFrom` 并自行校验返回的发送方地址（见 `receive` 说明）。
+
 远端地址与本地地址的地址族需一致，且地址族按地址的书写形态判定：IPv4 映射的 IPv6 地址（`::ffff:x.y.z.w`）属于 INET6。若本地地址为 IPv4（例如 `0.0.0.0`）而远端地址为 IPv4 映射形式，将抛出 [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception)。请改用点分 IPv4 形式，或先转换为等价的 [IPv4Address](net_package_classes.md#class-ipv4address)。
+
+> **注意：**
+>
+> 不支持对同一 Socket 实例并发调用 `connect`/`disconnect`。如需在多线程中操作同一实例，请在外部完成同步。
 
 参数：
 
@@ -8333,6 +8370,12 @@ public func disconnect(): Unit
 ```
 
 功能：停止连接。取消仅收取特定对端报文。可在 `connect` 前调用，可多次调用。
+
+> **注意：**
+>
+> 不支持对同一 Socket 实例并发调用 `connect`/`disconnect`。如需在多线程中操作同一实例，请在外部完成同步。
+
+注意：并发变更连接状态期间及之后，由 `connect` 配置的对端过滤不再保证，期间到达的其他来源报文可能被后续 `receive` 操作收取。
 
 示例：
 
@@ -8638,6 +8681,8 @@ public func receive(buffer: Array<Byte>): Int64
 ```
 
 功能：从 `connect` 连接到的地址收取报文。
+
+注意：本接口按 `connect` 指定的对端过滤报文，且要求连接状态稳定；若其他线程并发调用 `connect`/`disconnect`/`close`，并发期间及之后该过滤不再保证。如需甄别报文来源，可改用 `receiveFrom`，并将返回的发送方地址与并发变更前本地记录的对端地址（即 `connect` 传入的地址）比对；不要在并发变更期间读取 `remoteAddress` 属性，其可能被清空或与变更存在竞争。
 
 参数：
 
@@ -9564,6 +9609,8 @@ public init(bindAt!: String)
 > **注意：**
 >
 > 不支持平台：Windows。
+>
+> 请勿将 `bindAt` 设为空字符串：在 Linux 上会绑定到 `abstract` 地址（名称为 108 个 `\0` 字节），该地址不受文件系统权限控制，任何本地进程均可连接。
 
 参数：
 
@@ -9702,6 +9749,8 @@ public func connect(remote: SocketAddress): Unit
 > **注意：**
 >
 > 不支持平台：Windows。
+>
+> 该对端过滤仅在连接状态稳定期间有效：`connect`/`disconnect`/`close` 不应与 `receive` 在同一实例上并发调用。并发变更连接状态期间及之后，过滤不再保证，期间到达的其他来源报文可能被后续 `receive` 操作收取。如需在并发变更连接状态期间接收并甄别来源，可使用 `receiveFrom` 并自行校验返回的发送方地址（见 `receive` 说明）。
 
 参数：
 
@@ -9790,6 +9839,8 @@ public func connect(remotePath: String): Unit
 > **注意：**
 >
 > 不支持平台：Windows。
+>
+> 该对端过滤仅在连接状态稳定期间有效：`connect`/`disconnect`/`close` 不应与 `receive` 在同一实例上并发调用。并发变更连接状态期间及之后，过滤不再保证，期间到达的其他来源报文可能被后续 `receive` 操作收取。如需在并发变更连接状态期间接收并甄别来源，可使用 `receiveFrom` 并自行校验返回的发送方地址（见 `receive` 说明）。
 
 参数：
 
@@ -9875,6 +9926,8 @@ public func disconnect(): Unit
 > **注意：**
 >
 > 不支持平台：Windows。
+>
+> 不应与 `receive` 在同一实例上并发调用 `disconnect`，并发变更连接状态期间由 `connect` 配置的对端过滤不再保证。
 
 异常：
 
@@ -10261,6 +10314,8 @@ public func receive(buffer: Array<Byte>): Int64
 > **注意：**
 >
 > 不支持平台：Windows。
+>
+> 本接口按 `connect` 指定的对端过滤报文，且要求连接状态稳定；若其他线程并发调用 `connect`/`disconnect`/`close`，并发期间及之后该过滤不再保证。如需甄别报文来源，可改用 `receiveFrom`，并将返回的发送方地址与并发变更前本地记录的对端地址（即 `connect` 传入的地址）比对；不要在并发变更期间读取 `remoteAddress` 属性，其可能被清空或与变更存在竞争。
 
 参数：
 
@@ -11148,6 +11203,8 @@ public init(bindAt!: String)
 > **注意：**
 >
 > 不支持平台：Windows。
+>
+> 请勿将 `bindAt` 设为空字符串：在 Linux 上会绑定到 `abstract` 地址（名称为 108 个 `\0` 字节），该地址不受文件系统权限控制，任何本地进程均可连接。
 
 参数：
 
@@ -12493,7 +12550,10 @@ public func connect(timeout!: ?Duration = None): Unit
 
 > **注意：**
 >
-> 不支持平台：Windows。
+> - 不支持平台：Windows。
+> - `connect` 进行期间，其他线程调用同一实例的 `localAddress`/`remoteAddress`/`toString()` 会阻塞，直到 `connect` 返回（连接建立或超时）。
+> - 若需在其他线程中止正在进行的连接，应直接调用 `close()`：`close()` 不受上述阻塞影响，且会中断 `connect` 并使其抛出异常。
+> - 需要读取地址信息时，应在 `connect` 返回后再读取；`close()` 之后调用 `localAddress`/`remoteAddress` 会抛出 `SocketException`。
 
 参数：
 
@@ -13322,6 +13382,10 @@ public class UnixSocketAddress <: SocketAddress & Equatable<UnixSocketAddress> {
 
 如果路径是空字符串，那么表示它是 `unnamed` 地址，如果路径以 `\0` 开头，那么它是 `abstract` 地址。非 `abstract` 地址的路径中间不可包含 `\0`；对于 `abstract` 地址，名称按 `unix(7)` 的约定以长度界定，通过 `init(Array<Byte>)` 构造时允许名称内部包含 `\0` 字节，通过 `init(String)` 构造时名称中间同样不可包含 `\0`。
 
+> **注意：**
+>
+> 空字符串地址在 Linux 上执行绑定或连接时，底层以全零 `sun_path`、长度为 `sizeof(sockaddr_un)` 的地址调用系统接口，内核按 `unix(7)` 的约定将其作为 `abstract` 地址处理（名称为 108 个 `\0` 字节）。`abstract` 地址不受文件系统权限控制，任何本地进程均可连接。请勿使用空字符串路径，应用侧应自行校验路径非空。
+
 父类型：
 
 - [SocketAddress](#class-socketaddress)
@@ -13469,7 +13533,7 @@ main(): Int64 {
 public func getAddressBytes(): Array<Byte>
 ```
 
-功能：返回此 [UnixSocketAddress](net_package_classes.md#class-unixsocketaddress) 对象的原始 IP 地址，内容布局与 `sockaddr_un` 形式一致。
+功能：返回此 [UnixSocketAddress](net_package_classes.md#class-unixsocketaddress) 对象的原始地址的 [Array](../../core/core_package_api/core_package_structs.md#struct-arrayt)\<[Byte](../../core/core_package_api/core_package_types.md#type-byte)> 表示，布局为跨平台固定的 `sockaddr_un` 有效字节布局（地址族小端 + 路径字节），不含 macOS/iOS 原生 sockaddr 的 `sun_len` 字段。
 
 返回值：
 
