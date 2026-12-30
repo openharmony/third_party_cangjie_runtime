@@ -10,7 +10,7 @@ public interface Formattable {
 
 Function: This interface defines a formatting function that converts an instance of the specified type into a string of corresponding format based on formatting parameters.
 
-For detailed descriptions of formatting parameters, please refer to the [Function Introduction](./../convert_package_overview.md#功能介绍) in the convert package.
+For detailed descriptions of formatting parameters, please refer to the [Function Introduction](./../convert_package_overview.md#function-overview) in the convert package.
 
 Other types can provide formatting functionality by implementing this interface.
 
@@ -50,6 +50,10 @@ public func format(fmt: String): String
 
 Function: Formats the current [Float16](../../core/core_package_api/core_package_intrinsics.md#float16) instance into a string of corresponding format based on formatting parameters.
 
+> **Note:**
+>
+> `'#'` has no effect on `Float`; it is ignored without throwing an exception. For details, see the [Function Overview](./../convert_package_overview.md#function-overview).
+
 Parameters:
 
 - fmt: [String](../../core/core_package_api/core_package_structs.md#struct-string) - Formatting parameters.
@@ -60,7 +64,7 @@ Returns:
 
 Exceptions:
 
-- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - Thrown when fmt is invalid.
+- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - Thrown when fmt is invalid; '#' is a valid flag that is ignored without throwing an exception.
 
 Example:
 
@@ -111,6 +115,10 @@ public func format(fmt: String): String
 
 Function: Formats the current [Float32](../../core/core_package_api/core_package_intrinsics.md#float32) instance into a string of corresponding format based on formatting parameters.
 
+> **Note:**
+>
+> `'#'` has no effect on `Float`; it is ignored without throwing an exception. For details, see the [Function Overview](./../convert_package_overview.md#function-overview).
+
 Parameters:
 
 - fmt: [String](../../core/core_package_api/core_package_structs.md#struct-string) - Formatting parameters.
@@ -121,7 +129,7 @@ Returns:
 
 Exceptions:
 
-- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - Thrown when fmt is invalid.
+- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - Thrown when fmt is invalid; '#' is a valid flag that is ignored without throwing an exception.
 
 Example:
 
@@ -172,6 +180,10 @@ public func format(fmt: String): String
 
 Function: Formats the current [Float64](../../core/core_package_api/core_package_intrinsics.md#float64) instance into a string of corresponding format based on formatting parameters.
 
+> **Note:**
+>
+> `'#'` has no effect on `Float`; it is ignored without throwing an exception. For details, see the [Function Overview](./../convert_package_overview.md#function-overview).
+
 Parameters:
 
 - fmt: [String](../../core/core_package_api/core_package_structs.md#struct-string) - Formatting parameters.
@@ -182,7 +194,7 @@ Returns:
 
 Exceptions:
 
-- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - Thrown when fmt is invalid.
+- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - Thrown when fmt is invalid; '#' is a valid flag that is ignored without throwing an exception.
 
 Example:
 
@@ -2188,7 +2200,7 @@ Parameters:
 
 Returns:
 
-- [Int16](../../core/core极package_api/core_package_intrinsics.md#int16) - The converted [Int16](../../core/core_package_api/core_package_intrinsics.md#int16) value.
+- [Int16](../../core/core_package_api/core_package_intrinsics.md#int16) - The converted [Int16](../../core/core_package_api/core_package_intrinsics.md#int16) value.
 
 Exceptions:
 
@@ -2311,7 +2323,7 @@ Function: Converts an [Int32](../../core/core_package_api/core_package_intrinsic
 Parameters:
 
 - value: [String](../../core/core_package_api/core_package_structs.md#struct-string) - The string to convert.
-- radix!: [Int64](../../core/core_package_api/core_package_intrinsics.md#极64) - The specified radix.
+- radix!: [Int64](../../core/core_package_api/core_package_intrinsics.md#int64) - The specified radix.
 
 Returns:
 

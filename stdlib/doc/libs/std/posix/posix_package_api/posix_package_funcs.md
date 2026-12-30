@@ -2799,9 +2799,10 @@ main(): Int64 {
                 println("Written ${written} bytes to file")
             }
             // 读取数据到缓冲区
+            // 注意：nbyte 不得超过缓冲区实际大小，否则会越界写内存
             unsafe {
-                let buf = LibC.mallocCString("")
-                let read = pread(fd2, buf.getChars(), 1024, 0)
+                let buf = LibC.mallocCString("123456")
+                let read = pread(fd2, buf.getChars(), UIntNative(buf.size()), 0)
                 println("Read ${read} bytes from file: ${buf}")
                 LibC.free(buf)
             }
@@ -2875,9 +2876,10 @@ main(): Int64 {
                 println("Written ${written} bytes to file")
             }
             // 读取数据到缓冲区
+            // 注意：nbyte 不得超过缓冲区实际大小，否则会越界写内存
             unsafe {
-                let buf = LibC.mallocCString("")
-                let read = pread(fd2, buf.getChars(), 1024, 0)
+                let buf = LibC.mallocCString("123456")
+                let read = pread(fd2, buf.getChars(), UIntNative(buf.size()), 0)
                 println("Read ${read} bytes from file: ${buf}")
                 LibC.free(buf)
             }
@@ -2949,9 +2951,10 @@ main(): Int64 {
                 println("Written ${written} bytes to file")
             }
             // 读取数据到缓冲区
+            // 注意：nbyte 不得超过缓冲区实际大小，否则会越界写内存
             unsafe {
-                let buf = LibC.mallocCString("")
-                let read = read(fd2, buf.getChars(), 1024)
+                let buf = LibC.mallocCString("123456")
+                let read = read(fd2, buf.getChars(), UIntNative(buf.size()))
                 println("Read ${read} bytes from file: ${buf}")
                 LibC.free(buf)
             }
@@ -3599,7 +3602,7 @@ public func ttyname(fd: Int32): String
 
 返回值：
 
-- [String](../../core/core_package_api/core_package_structs.md#struct-string) - 操作成功时返回路径名，失败时，返回 `NULL`。
+- [String](../../core/core_package_api/core_package_structs.md#struct-string) - 操作成功时返回路径名，失败时返回空字符串。
 
 示例：
 
@@ -3877,9 +3880,10 @@ main(): Int64 {
                 println("Written ${written} bytes to file")
             }
             // 读取数据到缓冲区
+            // 注意：nbyte 不得超过缓冲区实际大小，否则会越界写内存
             unsafe {
-                let buf = LibC.mallocCString("")
-                let read = pread(fd2, buf.getChars(), 1024, 0)
+                let buf = LibC.mallocCString("123456")
+                let read = pread(fd2, buf.getChars(), UIntNative(buf.size()), 0)
                 println("Read ${read} bytes from file: ${buf}")
                 LibC.free(buf)
             }

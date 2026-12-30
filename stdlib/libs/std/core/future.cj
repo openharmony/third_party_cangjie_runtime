@@ -169,6 +169,7 @@ public class Future<T> {
         } finally {
             unsafe { futureNotifyAll(this) }
         }
+        this._thread._threadLocalMap = None
         this._thread.clearRuntimeCJThreadHandle()
         return
     }
@@ -189,6 +190,7 @@ public class Future<T> {
             er.printStackTrace()
         } finally {
             if (isThreadObjectInited()) {
+                getThreadObject()._threadLocalMap = None
                 getThreadObject().clearRuntimeCJThreadHandle()
             }
         }

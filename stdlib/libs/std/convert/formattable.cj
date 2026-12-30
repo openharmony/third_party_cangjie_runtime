@@ -28,6 +28,7 @@ let unsigned: Bool = false
 
 const MAX_FORMAT_WIDTH: Int64 = 100000 /* Maximum format width to prevent memory exhaustion. */
 const MAX_FLOAT_PRECISION: Int64 = 350 /* Maximum float precision; covers Float64's full range (~1.8e308). */
+const MAX_INTEGER_PRECISION: Int64 = 100000 /* Maximum integer precision; bounds zero-padding to prevent CPU/OOM exhaustion. */
 
 protected enum Flags {
     | NoFlag
@@ -457,7 +458,7 @@ protected class Verify {
  * @throws IllegalArgumentException if the string is empty, or if the string is starting with "+",
  * or if failing to convert to Int64, or if the value after conversion is out of the Int64 range,
  * or if width exceeds the maximum allowed value (100000),
- * or if precision exceeds the maximum allowed value (350),
+ * or if precision exceeds the maximum allowed value (float precision: 350, integer precision: 100000),
  * or if precision string is empty (e.g., format string ends with '.' or contains '.' followed by non-digit characters)
  */
 func parser(fmt: String): FormatSpecifier {
@@ -548,8 +549,19 @@ func getFlags(c: Rune): Flags {
  *
  * @since 0.17.4
  */
+private func repeatChar(c: Rune, count: Int64): String {
+    if (count <= 0) {
+        return ""
+    }
+    let sb = StringBuilder()
+    for (_ in 0..count) {
+        sb.append(c)
+    }
+    return sb.toString()
+}
+
 protected func escapeControlCharacters(str: String): String {
-    var tmp = ""
+    let sb = StringBuilder()
     for (c in str.runes()) {
         var val = match (c) {
             case r'\t' => "\\t"
@@ -561,9 +573,9 @@ protected func escapeControlCharacters(str: String): String {
             case r'\0' => "\\0"
             case _ => escapeOtherControlChar(c)
         }
-        tmp = tmp + val
+        sb.append(val)
     }
-    return tmp
+    return sb.toString()
 }
 
 func escapeOtherControlChar(c: Rune): String {
@@ -654,13 +666,12 @@ class FormatSpecifier {
         var val = convertNumberSystem(u)
         var len = val.size
         if (precision != -1) {
-            var tmp = ""
+            if (precision > MAX_INTEGER_PRECISION) {
+                throw IllegalArgumentException(
+                    "Format precision ${precision} exceeds maximum allowed value ${MAX_INTEGER_PRECISION}.")
+            }
             if (len < precision) {
-                var sp = precision - len
-                for (_ in 0..sp) {
-                    tmp = tmp + "0"
-                }
-                val = tmp + val
+                val = repeatChar(r'0', precision - len) + val
             }
         }
         var prefix = ""
@@ -705,17 +716,13 @@ class FormatSpecifier {
     func paddingZero(negative: Bool, len: Int64): String {
         var sp = 0
         if (precision == -1) {
-            var tmp = ""
             if (negative) {
                 sp = width - len - 1
             } else {
                 sp = width - len
             }
             if (sp > 0) {
-                for (_ in 0..sp) {
-                    tmp = tmp + "0"
-                }
-                return tmp
+                return repeatChar(r'0', sp)
             }
         }
         return ""
@@ -772,12 +779,8 @@ class FormatSpecifier {
             } else {
                 sp = width - len
             }
-            var tmp = ""
             if (sp > 0) {
-                for (_ in 0..sp) {
-                    tmp = tmp + "0"
-                }
-                prefix = tmp
+                prefix = repeatChar(r'0', sp)
             }
         }
         val = prefix + val

@@ -50,6 +50,10 @@ public func format(fmt: String): String
 
 功能：根据格式化参数将当前 [Float16](../../core/core_package_api/core_package_intrinsics.md#float16) 类型实例格式化为对应格式的字符串。
 
+> **说明：**
+>
+> '#' 对 Float 类型无效果，传入后会被忽略且不抛出异常。详见[功能介绍](./../convert_package_overview.md#功能介绍)。
+
 参数：
 
 - fmt: [String](../../core/core_package_api/core_package_structs.md#struct-string) - 格式化参数。
@@ -60,7 +64,7 @@ public func format(fmt: String): String
 
 异常：
 
-- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - 当 fmt 不合法时抛出异常。
+- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - 当 fmt 不合法时抛出异常；'#' 是合法标志，传入时被忽略、不抛出异常。
 
 示例：
 
@@ -111,6 +115,10 @@ public func format(fmt: String): String
 
 功能：根据格式化参数将当前 [Float32](../../core/core_package_api/core_package_intrinsics.md#float32) 类型实例格式化为对应格式的字符串。
 
+> **说明：**
+>
+> '#' 对 Float 类型无效果，传入后会被忽略且不抛出异常。详见[功能介绍](./../convert_package_overview.md#功能介绍)。
+
 参数：
 
 - fmt: [String](../../core/core_package_api/core_package_structs.md#struct-string) - 格式化参数。
@@ -121,7 +129,7 @@ public func format(fmt: String): String
 
 异常：
 
-- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - 当 fmt 不合法时抛出异常。
+- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - 当 fmt 不合法时抛出异常；'#' 是合法标志，传入时被忽略、不抛出异常。
 
 示例：
 
@@ -172,6 +180,10 @@ public func format(fmt: String): String
 
 功能：根据格式化参数将当前 [Float64](../../core/core_package_api/core_package_intrinsics.md#float64) 类型实例格式化为对应格式的字符串。
 
+> **说明：**
+>
+> '#' 对 Float 类型无效果，传入后会被忽略且不抛出异常。详见[功能介绍](./../convert_package_overview.md#功能介绍)。
+
 参数：
 
 - fmt: [String](../../core/core_package_api/core_package_structs.md#struct-string) - 格式化参数。
@@ -182,7 +194,7 @@ public func format(fmt: String): String
 
 异常：
 
-- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - 当 fmt 不合法时抛出异常。
+- [IllegalArgumentException](../../core/core_package_api/core_package_exceptions.md#class-illegalargumentexception) - 当 fmt 不合法时抛出异常；'#' 是合法标志，传入时被忽略、不抛出异常。
 
 示例：
 
@@ -906,6 +918,8 @@ extend Float16 <: Parsable<Float16>
 > **注意：**
 >
 > 目前不支持二进制和八进制的浮点数转换。
+>
+> 输入含内嵌空字符（`\0`）时，回退解析在首个 `\0` 处截断，`\0` 之后的内容不参与格式校验（如 `"1.5\0尾部"` 返回 1.5），请避免传入含 `\0` 的输入。
 
 父类型：
 
@@ -998,6 +1012,8 @@ extend Float32 <: Parsable<Float32>
 > **注意：**
 >
 > 目前不支持二进制和八进制的浮点数转换。
+>
+> 输入含内嵌空字符（`\0`）时，回退解析在首个 `\0` 处截断，`\0` 之后的内容不参与格式校验（如 `"1.5\0尾部"` 返回 1.5），请避免传入含 `\0` 的输入。
 
 父类型：
 
@@ -1090,6 +1106,8 @@ extend Float64 <: Parsable<Float64>
 > **注意：**
 >
 > 目前不支持二进制和八进制的浮点数转换。
+>
+> 输入含内嵌空字符（`\0`）时，回退解析在首个 `\0` 处截断，`\0` 之后的内容不参与格式校验（如 `"1.5\0尾部"` 返回 1.5），请避免传入含 `\0` 的输入。
 
 父类型：
 
